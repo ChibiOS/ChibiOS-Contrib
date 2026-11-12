@@ -146,15 +146,20 @@ static size_t usb_packet_receive(USBDriver *usbp, usbep_t ep) {
   USBOutEndpointState *osp = usbp->epc[ep]->out_state;
   uint32_t n = (USB_EPLIST->entry[4 * ep] & EPLIST_ENTRY_NBYTES_MASK) >> EPLIST_ENTRY_NBYTES_POS;
   n = epcp->out_maxsize - n;
-  if (osp->rxbuf != NULL && n > 0) {
-    memcpy(osp->rxbuf, usbp->epn_buffer[ep * 2], n);
-    osp->rxbuf += n;
+
+  /* Reads the packet into the defined buffer. The host can send a full
+     packet when less room is left, the excess is discarded.*/
+  const uint32_t m = n < osp->rxsize ? n : osp->rxsize;
+
+  if (osp->rxbuf != NULL && m > 0) {
+    memcpy(osp->rxbuf, usbp->epn_buffer[ep * 2], m);
+    osp->rxbuf += m;
   }
 
   if (osp->rxpkts > 0)
     osp->rxpkts -= 1;
-  osp->rxcnt += n;
-  osp->rxsize -= n;
+  osp->rxcnt += m;
+  osp->rxsize -= m;
 
   USB_EPLIST->entry[4 * ep] &= ~(0x3FFFFFF | EPLIST_ENTRY_STALL | EPLIST_ENTRY_ACTIVE);
   if (osp->rxsize > 0) {
