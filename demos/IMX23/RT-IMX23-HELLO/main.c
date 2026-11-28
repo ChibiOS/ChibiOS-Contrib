@@ -38,6 +38,7 @@
 #include "tftpd_lfs.h"
 #include "httpsd.h"
 #include "net_shell.h"
+#include "devmem.h"
 #include "sio_sio.h"
 #include "lwip/ip4_addr.h"
 #endif
@@ -1076,6 +1077,7 @@ static void cmd_dcp(BaseSequentialStream *chp, int argc, char *argv[]) {
 
 static const ShellCommand commands[] = {
   { "freq", cmd_freq },
+  { "devmem", cli_cmd_devmem },
   { "tone", cmd_tone },
 #if defined(BOARD_ENC28J60)
   { "mac", cmd_mac },

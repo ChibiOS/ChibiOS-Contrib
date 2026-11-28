@@ -23,7 +23,8 @@ PROJECT = ch
 
 # Board selection: IMX233_OLINUXINO_MINI (64MB) or IMX23_EVK (128MB).
 # The board's board.h defines IMX23_RAM_SIZE, which sizes the memory map.
-BOARD ?= IMX233_OLINUXINO_MINI
+#BOARD ?= IMX233_OLINUXINO_MINI
+BOARD ?= IMX23_EVK
 
 # Imported source files and paths.
 CHIBIOS := ../../../../ChibiOS
@@ -107,14 +108,17 @@ include $(CHIBIOS_CONTRIB)/os/various/mbedtls_bindings/mbedtls.mk
 
 # Network services are demo-local (net/): telnetd (TCP/23), TFTP on
 # LittleFS, HTTPS firmware upload (stores into this demo's LittleFS),
-# sio_sio glue; plus the lwIP net shell commands from os/various/cli.
+# sio_sio glue.
 ALLCSRC += net/telnetd.c \
            net/tftpd_lfs.c \
            net/httpsd.c \
-           net/sio_sio.c \
-           $(CHIBIOS_CONTRIB)/os/various/cli/net_shell.c
-ALLINC += net \
-          $(CHIBIOS_CONTRIB)/os/various/cli
+           net/sio_sio.c
+ALLINC += net
+
+# CLI command collections (os/various/cli): cli helpers, devmem, plus the
+# lwIP net shell commands (ifconfig, ping, ...).
+include $(CHIBIOS_CONTRIB)/os/various/cli/cli.mk
+ALLCSRC += $(CHIBIOS_CONTRIB)/os/various/cli/net_shell.c
 
 # LVGL + i.MX23 LCDIF/PXP port layer (EVK has the 4.3" LCD; the LVGL port
 # layer itself is demo-local, see lvgl/).
