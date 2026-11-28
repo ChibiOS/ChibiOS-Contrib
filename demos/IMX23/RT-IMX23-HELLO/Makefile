@@ -189,7 +189,11 @@ HEX  = $(CP) -O ihex
 BIN  = $(CP) -O binary
 
 # Build global options.
-USE_OPT = -O2 -ggdb -fomit-frame-pointer -falign-functions=16 -mfloat-abi=soft
+# -fno-unwind-tables: no .ARM.exidx/.ARM.extab, so the ELF has a single
+# PT_LOAD and elftosb accepts "load chibios > 0x40000000" (constant target
+# requires a single-segment source). No C++ exceptions are used.
+USE_OPT = -O2 -ggdb -fomit-frame-pointer -falign-functions=16 -mfloat-abi=soft \
+          -fno-unwind-tables -fno-asynchronous-unwind-tables
 USE_COPT =
 USE_CPPOPT = -fno-rtti
 USE_LINK_GC = yes
@@ -265,8 +269,9 @@ upload: $(BUILDDIR)/$(PROJECT).bin
 # other source paths relative to the make working directory).
 # env -u LD_LIBRARY_PATH: elftosb is C++ and must not pick up a foreign
 # libstdc++ from LD_LIBRARY_PATH.
-elftosb: $(BUILDDIR)/$(PROJECT).elf
+elftosb: $(BUILDDIR)/$(PROJECT).elf $(BUILDDIR)/$(PROJECT).bin
 	sed -e 's|%CHIBIOS_ELF%|$(CURDIR)/$(BUILDDIR)/$(PROJECT).elf|g' \
+	    -e 's|%CHIBIOS_BIN%|$(CURDIR)/$(BUILDDIR)/$(PROJECT).bin|g' \
 	    bootlets/$(BOARD)/bootlets.bd > $(BUILDDIR)/bootlets.bd
 	env -u LD_LIBRARY_PATH tools/elftosb --debug --zero-key \
 	    -c $(BUILDDIR)/bootlets.bd -o $(BUILDDIR)/$(PROJECT).sb
