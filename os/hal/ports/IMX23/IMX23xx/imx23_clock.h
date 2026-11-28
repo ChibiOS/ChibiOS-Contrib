@@ -33,8 +33,9 @@ extern "C" {
 
 /**
  * @brief   CPU speed profiles.
- * @note    PLL0 is fixed at 480MHz; CPU = 480MHz / div_cpu,
- *          HBUS = 480MHz / div_hbus. vddd_mV == 0 means "leave unchanged".
+ * @note    The CPU reference depends on the bootstream's fractional divider;
+ *          HBUS is derived from the CPU clock. vddd_mV == 0 means
+ *          "leave unchanged".
  */
 typedef struct {
   uint8_t  div_cpu;    /**< HW_CLKCTRL_CPU.DIV_CPU                          */
@@ -48,6 +49,7 @@ extern const imx23_clock_profile_t imx23_clock_profiles[IMX23_CLOCK_PROFILE_COUN
 
 /**
  * @brief   Returns the current CPU frequency in Hz.
+ * @return  Frequency, or zero for an invalid or fractional XTAL divider.
  */
 uint32_t imx23_clock_cpu_hz(void);
 

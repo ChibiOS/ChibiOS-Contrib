@@ -164,11 +164,7 @@ void spi_lld_start(SPIDriver *spip) {
   IMX23_REG(IMX23_CLKCTRL_SSP0) = 1U;   /* divider 1 */
   IMX23_REG_CLR(IMX23_CLKCTRL_SSP0, IMX23_CLKCTRL_SSP_CLKGATE);
 
-  /* Soft reset the SSP, then ungate. */
-  ssp->CTRL0 = IMX23_SSP_CTRL0_SFTRST;
-  while ((ssp->CTRL0 & IMX23_SSP_CTRL0_SFTRST) != 0U) {
-  }
-  IMX23_REG((uint32_t)(uintptr_t)&ssp->CTRL0 + 8U) = IMX23_SSP_CTRL0_CLKGATE;
+  imx23_reset_block((uint32_t)(uintptr_t)&ssp->CTRL0);
 
   ssp->CMD0  = 0U;
   ssp->CMD1  = 0U;

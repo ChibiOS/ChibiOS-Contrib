@@ -19,7 +19,7 @@
 Branches: `imx23` in both `ChibiOS` (master) and `ChibiOS-Contrib` (chibios-21.11.x).
 
 Boot model: the ROM "bootstream" (USB boot) does power + DRAM init, copies the
-`.bin` to `0x40000000` and CALLs it. `__early_init()` copies the 8 exception
+`.bin` to `0x40000000` and jumps to it. `__early_init()` copies the 8 exception
 vectors into OCRAM at `0x0`, disables MMU/caches and clears the CP15 V bit.
 
 ## Layout
@@ -29,7 +29,8 @@ vectors into OCRAM at `0x0`, disables MMU/caches and clears the CP15 V bit.
   the linker script is cpp-preprocessed with the board's `board.h`
 - `ChibiOS-Contrib/os/hal/ports/IMX23/IMX23xx/` — platform:
   - `imx23.h` all register maps, `icoll.*` interrupt controller (+ `icoll_tramp.S`)
-  - `hal_lld`, `hal_st_lld` (TIMROT 32kHz), `hal_pal_lld` (pinctrl),
+  - `hal_lld`, `hal_st_lld` (TIMROT 32kHz input, 1kHz periodic tick),
+    `hal_pal_lld` (pinctrl),
     `hal_sio_lld` (DUART PL011 + AUART0/1), `hal_spi_lld` (SSP0/1, PIO),
     `hal_i2c_lld` (I2C0 PIO master), `hal_pwm_lld` (5 ch, 24MHz),
     `imx23_dma` (APBH/APBX CCW engine),
@@ -55,6 +56,25 @@ cd ChibiOS-Contrib/demos/IMX23/RT-IMX23-HELLO
 make -j8 BOARD=IMX233_OLINUXINO_MINI   # or BOARD=IMX23_EVK
 # -> build/<BOARD>/ch.bin  (load at 0x40000000 via bootstream)
 ```
+
+For the EVK, `make elftosb BOARD=IMX23_EVK` packages the binary together
+with the power and DRAM bootlets as `build/IMX23_EVK/ch.sb`.
+For shell bring-up without starting the optional display, Ethernet, USB, and
+NAND services, use `make elftosb BOARD=IMX23_EVK SHELL_ONLY=1`. This builds
+`build/IMX23_EVK-shell/ch.sb` and exposes the built-in shell commands and
+`devmem`; it uses the LED rather than console messages for the heartbeat so
+the shell is the sole console writer. The default full demo remains unchanged.
+The HELLO image emits boot checkpoints on the bootlet's DUART: `E/e` around
+early initialization, `M` at main, `H/h` around `halInit`, `D/d` around DMA
+initialization, `T/t` around timer initialization, `K/k` around `chSysInit`,
+and `U/u` around starting the console. An uppercase letter without its
+lowercase counterpart can indicate the stage did not return, but can also
+mean that the DUART stopped working. These markers depend on a working DUART.
+After `u`, `C`, `F`, and `S` are the hexadecimal CLKCTRL CPU, FRAC, and
+CLKSEQ registers. On the EVK, `L/l`, `V/v`, `P/p`, `F/f`, `A/a`, and `B/b`
+trace LVGL port, LVGL core, PXP, LCDIF, UI initialization, and LVGL thread
+startup respectively. `R/r`, `X/x`, and `W/w` trace the first LVGL timer
+handler, PXP job, and LVGL thread sleep.
 
 ## Demo shell commands (DUART, 115200 8N1)
 

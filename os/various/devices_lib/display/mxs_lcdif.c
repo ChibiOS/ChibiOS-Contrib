@@ -76,7 +76,7 @@ static void lcdif_set_pixclk(uint32_t freq_hz) {
   *(volatile uint32_t *)(IMX23_CLKCTRL_CLKSEQ + 0x08U) =
       IMX23_CLKCTRL_CLKSEQ_BYPASS_PIX;   /* CLR */
 
-  fp = ((IMX23_PLL0_HZ / 1000U) / freq_khz) * 18U;
+  fp = (IMX23_PLL0_HZ / freq_khz) * 18U;
 
   for (x = 18; x <= 35; x++) {
     uint32_t k_rest;
@@ -100,7 +100,7 @@ static void lcdif_set_pixclk(uint32_t freq_hz) {
     x_best = x_best_l;
   }
   else {
-    k_best = k_best_t;
+    k_best = k_best_t + 1000U;
     x_best = x_best_t;
   }
   k_best /= 1000U;
@@ -116,10 +116,11 @@ static void lcdif_set_pixclk(uint32_t freq_hz) {
   frac0[IMX23_CLKCTRL_FRAC0_PIX + 8U] = IMX23_CLKCTRL_FRAC_CLKGATE;  /* CLR */
 
   /* Integer divider, ungate. */
-  *pix = IMX23_CLKCTRL_PIX_CLKGATE;               /* SET gate */
-  *pix = (IMX23_CLKCTRL_PIX_DIV_MASK |
-          IMX23_CLKCTRL_PIX_CLKGATE);            /* CLR field+gate */
-  *(pix + 1U) = (k_best & IMX23_CLKCTRL_PIX_DIV_MASK); /* SET div */
+  *(pix + 1U) = IMX23_CLKCTRL_PIX_CLKGATE;
+  *pix = (*pix & ~(IMX23_CLKCTRL_PIX_DIV_MASK |
+                   IMX23_CLKCTRL_PIX_DIV_FRAC_EN |
+                   IMX23_CLKCTRL_PIX_CLKGATE)) |
+         (k_best & IMX23_CLKCTRL_PIX_DIV_MASK);
 
   while ((*pix & IMX23_CLKCTRL_PIX_BUSY) != 0U) {
     /* wait for the divider to settle */

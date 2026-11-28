@@ -44,8 +44,7 @@
 /*===========================================================================*/
 
 static void (*done_cb)(void);
-static semaphore_t done_sem;
-static volatile bool done_flag;
+static thread_reference_t done_thread;
 
 /*===========================================================================*/
 /* Module local functions.                                                   */
@@ -55,20 +54,27 @@ static volatile bool done_flag;
 static bool pxp_irq_handler(void) {
   uint32_t stat = MXS_PXP_REG(MXS_PXP_STAT);
 
+#if defined(MXS_DISPLAY_HAVE_IMX23_PORT)
+  CH_IRQ_PROLOGUE();
+#endif
+
   /* Acknowledge all IRQ sources. */
   MXS_PXP_REG(MXS_PXP_STAT_CLR) = stat & 0x7U;
 
   if ((stat & MXS_PXP_STAT_IRQ) != 0U) {
-    done_flag = true;
     osalSysLockFromISR();
-    osalThreadResumeI(&done_sem, MSG_OK);
+    osalThreadResumeI(&done_thread, MSG_OK);
     osalSysUnlockFromISR();
     if (done_cb != NULL) {
       done_cb();
     }
   }
 
+#if defined(MXS_DISPLAY_HAVE_IMX23_PORT)
+  CH_IRQ_EPILOGUE();
+#else
   return false;
+#endif
 }
 
 /*===========================================================================*/
@@ -77,9 +83,8 @@ static bool pxp_irq_handler(void) {
 
 void mxs_pxp_init(void) {
 
-  chSemObjectInit(&done_sem, 0);
+  done_thread = NULL;
   done_cb = NULL;
-  done_flag = false;
 
   /* Ungate clock, release reset. */
   MXS_PXP_REG(MXS_PXP_CTRL_CLR) = MXS_PXP_CTRL_SFTRST |
@@ -130,8 +135,6 @@ msg_t mxs_pxp_run(const mxs_pxp_job_t *job, sysinterval_t timeout) {
   if (scale) ctrl |= MXS_PXP_CTRL_SCALE;
 
   osalSysLock();
-  done_flag = false;
-
   /* Make sure the block is neither in reset nor clock gated. */
   MXS_PXP_REG(MXS_PXP_CTRL_CLR) = MXS_PXP_CTRL_SFTRST |
                                      MXS_PXP_CTRL_CLKGATE;
@@ -173,7 +176,7 @@ msg_t mxs_pxp_run(const mxs_pxp_job_t *job, sysinterval_t timeout) {
   /* GO. */
   MXS_PXP_REG(MXS_PXP_CTRL) = ctrl;
 
-  msg = osalThreadSuspendTimeoutS(&done_sem, timeout);
+  msg = osalThreadSuspendTimeoutS(&done_thread, timeout);
   if (msg != MSG_OK) {
     /* Timed out or reset: stop the engine. */
     MXS_PXP_REG(MXS_PXP_CTRL_CLR) = MXS_PXP_CTRL_ENABLE;

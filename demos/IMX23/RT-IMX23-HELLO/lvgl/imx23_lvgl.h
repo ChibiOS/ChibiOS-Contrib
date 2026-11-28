@@ -67,7 +67,7 @@ typedef struct {
   uint32_t      ver_res;              /* active height in pixels         */
   bool          use_pxp;              /* flush via PXP, else CPU blit    */
   volatile uint32_t flushes;          /* completed flush callbacks       */
-  uint8_t       thd_wa[IMX23_LVGL_THREAD_STACK];  /* handler thread stack */
+  THD_WORKING_AREA(thd_wa, IMX23_LVGL_THREAD_STACK);
   /* Optional touch (LRADC 4-wire) pointer input. */
   lv_indev_t   *indev;                /* NULL until imx23_lvgl_add_touch */
   imx23_lradc_ts_t ts;                /* touch wiring + calibration      */

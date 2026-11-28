@@ -56,9 +56,7 @@ static bool st_alarm_active;
 
 static inline void st_clear_irq(unsigned timer) {
 
-  /* TIMCTRL IRQ bit is cleared by writing 0 to it. */
-  IMX23_REG(IMX23_TIMROT_TIMCTRL(timer)) =
-      IMX23_REG(IMX23_TIMROT_TIMCTRL(timer)) & ~IMX23_TIMCTRL_IRQ;
+  IMX23_REG_CLR(IMX23_TIMROT_TIMCTRL(timer), IMX23_TIMCTRL_IRQ);
 }
 
 /**
@@ -78,7 +76,7 @@ static void st_program_alarm(void) {
   }
 
   /* One-shot: no RELOAD, count down from delta, IRQ at zero. */
-  IMX23_REG(IMX23_TIMROT_TIMCOUNT(ST_TIMER_ALARM)) = delta;
+  IMX23_REG(IMX23_TIMROT_TIMCOUNT(ST_TIMER_ALARM)) = delta - 1U;
   st_alarm_ctrl = IMX23_TIMCTRL_IRQ_EN | IMX23_TIMCTRL_UPDATE |
                   IMX23_ST_PRESCALE | IMX23_ST_SELECT;
   IMX23_REG(IMX23_TIMROT_TIMCTRL(ST_TIMER_ALARM)) = st_alarm_ctrl;
@@ -88,13 +86,19 @@ static void st_program_alarm(void) {
 /* Module interrupt handlers.                                                */
 /*===========================================================================*/
 
-/* TIMROT0: counter wrap, bump the high word. */
+/* TIMROT0: periodic tick or free-running counter wrap. */
 CH_IRQ_HANDLER(IMX23_TIMROT0_IRQHandler) {
 
   CH_IRQ_PROLOGUE();
 
   st_clear_irq(ST_TIMER_COUNTER);
+#if OSAL_ST_MODE == OSAL_ST_MODE_PERIODIC
+  osalSysLockFromISR();
+  osalOsTimerHandlerI();
+  osalSysUnlockFromISR();
+#else
   st_counter_high++;
+#endif
 
   CH_IRQ_EPILOGUE();
 }
@@ -105,7 +109,6 @@ CH_IRQ_HANDLER(IMX23_TIMROT1_IRQHandler) {
   CH_IRQ_PROLOGUE();
 
   st_clear_irq(ST_TIMER_ALARM);
-  st_alarm_active = false;
 
   osalSysLockFromISR();
   osalOsTimerHandlerI();
@@ -129,27 +132,36 @@ void st_lld_init(void) {
   st_alarm_time   = 0U;
   st_alarm_active = false;
 
-  /* Reset the TIMROT block and ungate its clock. */
-  IMX23_REG(IMX23_TIMROT_ROTCTRL) = IMX23_TIMROT_ROTCTRL_SFTRST;
-  while ((IMX23_REG(IMX23_TIMROT_ROTCTRL) & IMX23_TIMROT_ROTCTRL_SFTRST) != 0U) {
-  }
-  IMX23_REG_CLR(IMX23_TIMROT_ROTCTRL, IMX23_TIMROT_ROTCTRL_CLKGATE);
+  imx23_reset_block(IMX23_TIMROT_ROTCTRL);
+  IMX23_REG_CLR(IMX23_CLKCTRL_XTAL, IMX23_CLKCTRL_XTAL_TIMROT_CLK32K_GATE);
 
-  /* Timer 0: free-running 16-bit down-counter, wrap IRQ enabled. */
+  /* Timer 0: periodic kernel tick or free-running counter. */
+  IMX23_REG(IMX23_TIMROT_TIMCTRL(ST_TIMER_COUNTER)) = IMX23_TIMCTRL_UPDATE;
+#if OSAL_ST_MODE == OSAL_ST_MODE_PERIODIC
+  IMX23_REG(IMX23_TIMROT_TIMCOUNT(ST_TIMER_COUNTER)) =
+      (IMX23_ST_FREQ / OSAL_ST_FREQUENCY) - 1U;
+#else
   IMX23_REG(IMX23_TIMROT_TIMCOUNT(ST_TIMER_COUNTER)) = ST_HW_MAX;
+#endif
   IMX23_REG(IMX23_TIMROT_TIMCTRL(ST_TIMER_COUNTER)) =
       IMX23_TIMCTRL_IRQ_EN | IMX23_TIMCTRL_RELOAD | IMX23_TIMCTRL_UPDATE |
       IMX23_ST_PRESCALE | IMX23_ST_SELECT;
 
+#if OSAL_ST_MODE == OSAL_ST_MODE_FREERUNNING
   /* Timer 1: alarm, stopped for now. */
   IMX23_REG(IMX23_TIMROT_TIMCTRL(ST_TIMER_ALARM)) =
       IMX23_ST_PRESCALE | IMX23_ST_SELECT;
+#endif
 
   icoll_register_handler(IMX23_IRQ_TIMROT0, IMX23_TIMROT0_IRQHandler);
+#if OSAL_ST_MODE == OSAL_ST_MODE_FREERUNNING
   icoll_register_handler(IMX23_IRQ_TIMROT1, IMX23_TIMROT1_IRQHandler);
   icoll_irq_set_priority(IMX23_IRQ_TIMROT1, 3U);
+#endif
   icoll_irq_enable(IMX23_IRQ_TIMROT0);
+#if OSAL_ST_MODE == OSAL_ST_MODE_FREERUNNING
   icoll_irq_enable(IMX23_IRQ_TIMROT1);
+#endif
 }
 
 /**

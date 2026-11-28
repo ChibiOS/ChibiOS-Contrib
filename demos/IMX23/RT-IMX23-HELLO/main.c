@@ -26,6 +26,11 @@
 #include "imx23_clock.h"
 #include "mxs_audioout.h"
 #include "tlsf_bindings.h"
+#include "devmem.h"
+
+#if !defined(IMX23_HELLO_SHELL_ONLY)
+#define IMX23_HELLO_SHELL_ONLY 0
+#endif
 
 #if defined(BOARD_ENC28J60)
 #include "hal_mac.h"
@@ -38,7 +43,6 @@
 #include "tftpd_lfs.h"
 #include "httpsd.h"
 #include "net_shell.h"
-#include "devmem.h"
 #include "sio_sio.h"
 #include "lwip/ip4_addr.h"
 #endif
@@ -62,7 +66,7 @@ static const SIOConfig sio_console = {
 
 /*
  * Timestamped log over the debug serial port.
- * ST runs at 32768 Hz, so convert ticks to milliseconds.
+ * Convert system timer ticks to milliseconds.
  */
 static void log_line(const char *fmt, ...) {
   va_list ap;
@@ -132,6 +136,8 @@ static const mxs_lcdif_timing_t lcd_timing = {
  */
 static imx23_lvgl_t lvgl1;
 static uint16_t lvgl_draw_buf[IMX23_LCD_WIDTH * 40U];
+
+void boot_trace_mark(uint32_t c);
 
 static void btn_event_cb(lv_event_t *e) {
   static unsigned count;
@@ -1076,8 +1082,9 @@ static void cmd_dcp(BaseSequentialStream *chp, int argc, char *argv[]) {
 }
 
 static const ShellCommand commands[] = {
-  { "freq", cmd_freq },
   { "devmem", cli_cmd_devmem },
+#if !IMX23_HELLO_SHELL_ONLY
+  { "freq", cmd_freq },
   { "tone", cmd_tone },
 #if defined(BOARD_ENC28J60)
   { "mac", cmd_mac },
@@ -1102,6 +1109,7 @@ static const ShellCommand commands[] = {
   { "ntp",      net_shell_cmd_ntp },
   { "slip",     net_shell_cmd_slip },
 #endif
+#endif /* !IMX23_HELLO_SHELL_ONLY */
   { NULL, NULL }
 };
 
@@ -1157,7 +1165,7 @@ int main(void) {
   palSetPadMode(BOARD_LED_PORT, BOARD_LED_PAD, PAL_MODE_OUTPUT_PUSHPULL);
   palClearPad(BOARD_LED_PORT, BOARD_LED_PAD);
 
-#if defined(BOARD_IMX23_EVK)
+#if defined(BOARD_IMX23_EVK) && !IMX23_HELLO_SHELL_ONLY
   /* LCD: LVGL port over LCDIF + PXP, backlight PWM2 on GPIO_1_28. */
   imx23_lvgl_init(&lvgl1, &lcd_timing, lcd_fb, lvgl_draw_buf,
                   IMX23_LCD_WIDTH * 40U, true);
@@ -1168,7 +1176,9 @@ int main(void) {
                    BOARD_BACKLIGHT_PWM_PERIOD / 2U);   /* 50% */
   log_line("LCD up: %ux%u @ %lu Hz pixclk", IMX23_LCD_WIDTH, IMX23_LCD_HEIGHT,
            (unsigned long)IMX23_LCD_PIXCLK_HZ);
+  boot_trace_mark('A');
   lvgl_ui_init();
+  boot_trace_mark('a');
   imx23_lvgl_start(&lvgl1);
   log_line("LVGL %d.%d.%d started, flushes via PXP",
            LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
@@ -1185,7 +1195,7 @@ int main(void) {
   }
 #endif
 
-#if defined(BOARD_ENC28J60)
+#if defined(BOARD_ENC28J60) && !IMX23_HELLO_SHELL_ONLY
   /* ENC28J60 on SSP0: pinmux SSP0 pads (bank2 pins 0,2-6 func0) + CS gpio. */
   {
     static const struct { uint32_t bank, pin, func; } ssp0_pins[] = {
@@ -1205,7 +1215,7 @@ int main(void) {
   log_line("ENC28J60 started on SSP0");
 #endif
 
-#if HAL_USE_USB
+#if HAL_USE_USB && !IMX23_HELLO_SHELL_ONLY
   /* USB RNDIS + lwIP (telnetd/TFTP/HTTP live on top of this netif). */
   usb_net_start();
 #endif
@@ -1215,12 +1225,12 @@ int main(void) {
   chThdCreateStatic(waShell, sizeof(waShell), NORMALPRIO + 1,
                     shellThread, (void *)&shell_cfg);
 
-#if HAL_USE_USB
+#if HAL_USE_USB && !IMX23_HELLO_SHELL_ONLY
   /* telnetd: same shell command table over TCP port 23 (via RNDIS). */
   telnetdStart(commands);
 #endif
 
-#if defined(BOARD_IMX23_EVK)
+#if defined(BOARD_IMX23_EVK) && !IMX23_HELLO_SHELL_ONLY
   /* Mount NAND LittleFS at startup and expose it over TFTP (UDP 69). */
   if (nand_ensure() == IMX23_NAND_OK && !nand_lfs.mounted) {
     int rc = nand_lfs_mount(&nand_lfs, &nand_bd, lfs_base_lblock(), false);
@@ -1240,7 +1250,9 @@ int main(void) {
   /* Heartbeat with timestamped log. */
   while (true) {
     palTogglePad(BOARD_LED_PORT, BOARD_LED_PAD);
-#if defined(BOARD_IMX23_EVK)
+#if IMX23_HELLO_SHELL_ONLY
+    /* Keep the shell as the only writer to the synchronized SIO stream. */
+#elif defined(BOARD_IMX23_EVK)
     log_line("heartbeat, CPU = %lu Hz, profile %u, LCD frames = %lu",
              (unsigned long)imx23_clock_cpu_hz(),
              imx23_clock_current_profile(),

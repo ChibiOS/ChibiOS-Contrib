@@ -22,8 +22,8 @@
  *          chcoreasm.S):
  *          - r0-r3, r12, lr already saved on the IRQ stack
  *          - lr = _irq_ret_arm (return point in Irq_Handler)
- *          - the ISR address has been read from HW_ICOLL_VECTOR; all vector
- *            table entries point here, so the vector number is recovered
+ *          - the vector slot address has been read from HW_ICOLL_VECTOR; each
+ *            slot branches here, so the vector number is recovered
  *            from HW_ICOLL_STAT.
  *          The trampoline must return to _irq_ret_arm with r0 = the bool
  *          result of the CH_IRQ_HANDLER (nonzero = reschedule requested).
@@ -37,21 +37,26 @@
                 .text
                 .code   32
                 .balign 4
+                .global imx23_icoll_vectors
+imx23_icoll_vectors:
+                .rept   128
+                b       imx23_irq_trampoline
+                .endr
+
                 .global imx23_irq_trampoline
                 .extern imx23_irq_handlers
 
 imx23_irq_trampoline:
                 stmfd   sp!, {r4, lr}           /* save handler ptr and return */
 
-                /* Acknowledge ISR entry: write to HW_ICOLL_VECTOR (data
-                   does not matter). */
-                ldr     r1, =0x80000000         /* HW_ICOLL_VECTOR */
-                str     r1, [r1]
-
                 /* Recover the vector number from HW_ICOLL_STAT. */
                 ldr     r1, =0x80000070         /* HW_ICOLL_STAT */
                 ldr     r2, [r1]
                 and     r2, r2, #0x7f           /* VECTOR_NUMBER */
+
+                /* Acknowledge ISR entry. */
+                ldr     r1, =0x80000000         /* HW_ICOLL_VECTOR */
+                str     r1, [r1]
 
                 /* handler = imx23_irq_handlers[n] */
                 ldr     r1, =imx23_irq_handlers
@@ -59,8 +64,10 @@ imx23_irq_trampoline:
                 cmp     r4, #0
                 moveq   r0, #0                  /* no handler registered */
                 beq     1f
+                stmfd   sp!, {r2, r3}
                 mov     lr, pc
                 bx      r4                      /* call handler, ARM mode (bit0=0) */
+                ldmfd   sp!, {r2, r3}
 1:
                 /* Acknowledge completion: LEVELACK = 1 << priority(n). */
                 ldr     r1, =0x80000120         /* HW_ICOLL_INTERRUPT0 */

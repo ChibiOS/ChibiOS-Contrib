@@ -37,6 +37,8 @@
 
 #define LVGL_POLL_MS        5U      /* lv_timer_handler() period           */
 
+void boot_trace_mark(uint32_t c);
+
 /*===========================================================================*/
 /* Module local functions.                                                   */
 /*===========================================================================*/
@@ -118,12 +120,20 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
 /* LVGL handler thread. */
 static THD_FUNCTION(imx23_lvgl_thread, arg) {
   imx23_lvgl_t *lp = (imx23_lvgl_t *)arg;
+  bool traced = false;
 
   chRegSetThreadName("lvgl");
   (void)lp;
   while (true) {
+    if (!traced) boot_trace_mark('R');
     lv_timer_handler();
+    if (!traced) boot_trace_mark('r');
+    if (!traced) boot_trace_mark('W');
     chThdSleepMilliseconds(LVGL_POLL_MS);
+    if (!traced) {
+      boot_trace_mark('w');
+      traced = true;
+    }
   }
 }
 

@@ -142,13 +142,13 @@ enum imx23_irq_e {
 /*===========================================================================*/
 
 #define IMX23_TIMROT_ROTCTRL        (IMX23_TIMROT_BASE + 0x000U)
-#define IMX23_TIMROT_ROTCOUNT       (IMX23_TIMROT_BASE + 0x004U)
-#define IMX23_TIMROT_TIMCTRL(n)     (IMX23_TIMROT_BASE + 0x020U + (n) * 0x40U)
-#define IMX23_TIMROT_TIMCOUNT(n)    (IMX23_TIMROT_BASE + 0x024U + (n) * 0x40U)
+#define IMX23_TIMROT_ROTCOUNT       (IMX23_TIMROT_BASE + 0x010U)
+#define IMX23_TIMROT_TIMCTRL(n)     (IMX23_TIMROT_BASE + 0x020U + (n) * 0x20U)
+#define IMX23_TIMROT_TIMCOUNT(n)    (IMX23_TIMROT_BASE + 0x030U + (n) * 0x20U)
 /* v1 layout: running count in bits 31:16, fixed/reload count in bits 15:0. */
 #define IMX23_TIMCOUNT_RUNNING(v)   (((v) >> 16) & 0xFFFFU)
 #define IMX23_TIMCOUNT_FIXED(v)     ((v) & 0xFFFFU)
-#define IMX23_TIMROT_VERSION        (IMX23_TIMROT_BASE + 0x0E0U)
+#define IMX23_TIMROT_VERSION        (IMX23_TIMROT_BASE + 0x0A0U)
 
 #define IMX23_TIMROT_ROTCTRL_SFTRST     (1U << 31)
 #define IMX23_TIMROT_ROTCTRL_CLKGATE    (1U << 30)
@@ -161,17 +161,11 @@ enum imx23_irq_e {
 #define IMX23_TIMCTRL_PRESCALE_DIV_BY_2  (1U << 4)
 #define IMX23_TIMCTRL_PRESCALE_DIV_BY_4  (2U << 4)
 #define IMX23_TIMCTRL_PRESCALE_DIV_BY_8  (3U << 4)
-#define IMX23_TIMCTRL_PRESCALE_DIV_BY_16 (4U << 4)
-#define IMX23_TIMCTRL_PRESCALE_DIV_BY_32 (5U << 4)
-#define IMX23_TIMCTRL_PRESCALE_DIV_BY_64 (6U << 4)
-#define IMX23_TIMCTRL_PRESCALE_DIV_BY_128 (7U << 4)
 #define IMX23_TIMCTRL_SELECT_32KHZ_XTAL     0x8U   /* 32kHz crystal (as Linux) */
 #define IMX23_TIMCTRL_SELECT_TICK_ALWAYS    0xCU   /* always tick (24MHz XTAL)  */
 
-/* On the i.MX23 (TIMROT v1) TIMCOUNTn is { running[31:16], fixed[15:0] }.
-   Default ST tick: 24 MHz always-tick / 32 = 750 kHz, a multiple of 1000
-   as required by the lwIP bindings (sys_now). */
-#define IMX23_TIMROT_TICK_HZ        750000U
+/* On TIMROT v1 TIMCOUNTn is { running[31:16], fixed[15:0] }. */
+#define IMX23_TIMROT_TICK_HZ        32000U
 
 /*===========================================================================*/
 /* PINCTRL registers.                                                         */
@@ -232,6 +226,7 @@ typedef uint32_t imx23_iomux_t;
 /* HW_CLKCTRL_CPU bits. */
 #define IMX23_CLKCTRL_CPU_BUSY_REF_XTAL     (1U << 29)
 #define IMX23_CLKCTRL_CPU_BUSY_REF_CPU      (1U << 28)
+#define IMX23_CLKCTRL_CPU_DIV_XTAL_FRAC_EN  (1U << 26)
 #define IMX23_CLKCTRL_CPU_DIV_XTAL_MASK     (0x3FFU << 16)
 #define IMX23_CLKCTRL_CPU_DIV_CPU_MASK      0x3FU
 
@@ -259,7 +254,7 @@ typedef uint32_t imx23_iomux_t;
 #define IMX23_POWER_VDDD_BASE_MV    800U
 
 #define IMX23_CLKCTRL_XTAL_UART_CLK_GATE    (1U << 31)  /* clear = UART clock on */
-#define IMX23_CLKCTRL_XTAL_DIV_UART         0x3U        /* 1..3 -> /1../3       */
+#define IMX23_CLKCTRL_XTAL_TIMROT_CLK32K_GATE (1U << 26)
 
 /*===========================================================================*/
 /* PL011 (DUART) registers.                                                  */
@@ -270,7 +265,7 @@ typedef struct {
   volatile uint32_t RSR_ECR;    /* 0x04                                     */
   uint32_t          _rsvd[4];
   volatile uint32_t FR;         /* 0x18 flag                                */
-  uint32_t          _rsvd1[2];
+  uint32_t          _rsvd1[1];
   volatile uint32_t ILPR;       /* 0x20                                     */
   volatile uint32_t IBRD;       /* 0x24 integer baud rate divisor           */
   volatile uint32_t FBRD;       /* 0x28 fractional baud rate divisor        */
@@ -292,10 +287,10 @@ typedef struct {
 #define IMX23_PL011_FR_RXFF     (1U << 6)   /* RX FIFO full   */
 #define IMX23_PL011_FR_TXFE     (1U << 7)   /* TX FIFO empty  */
 
-#define IMX23_PL011_RIS_FE      (1U << 0)   /* framing error  */
-#define IMX23_PL011_RIS_PE      (1U << 1)   /* parity error   */
-#define IMX23_PL011_RIS_BE      (1U << 2)   /* break error    */
-#define IMX23_PL011_RIS_OE      (1U << 3)   /* overrun error  */
+#define IMX23_PL011_RIS_FE      (1U << 7)   /* framing error  */
+#define IMX23_PL011_RIS_PE      (1U << 8)   /* parity error   */
+#define IMX23_PL011_RIS_BE      (1U << 9)   /* break error    */
+#define IMX23_PL011_RIS_OE      (1U << 10)  /* overrun error  */
 #define IMX23_PL011_RIS_RX      (1U << 4)   /* RX interrupt   */
 #define IMX23_PL011_RIS_TX      (1U << 5)   /* TX interrupt   */
 #define IMX23_PL011_RIS_RT      (1U << 6)   /* RX timeout     */
@@ -323,6 +318,23 @@ typedef struct {
 #define IMX23_REG(addr)         (*(volatile uint32_t *)(uintptr_t)(addr))
 #define IMX23_REG_SET(addr, v)  IMX23_REG((addr) + 4U)  = (uint32_t)(v)
 #define IMX23_REG_CLR(addr, v)  IMX23_REG((addr) + 8U)  = (uint32_t)(v)
+
+static inline void imx23_reset_block(uint32_t reg) {
+  const uint32_t sftrst = 1U << 31;
+  const uint32_t clkgate = 1U << 30;
+
+  IMX23_REG_CLR(reg, sftrst);
+  while ((IMX23_REG(reg) & sftrst) != 0U) {
+  }
+  IMX23_REG_CLR(reg, clkgate);
+  IMX23_REG_SET(reg, sftrst);
+  while ((IMX23_REG(reg) & clkgate) == 0U) {
+  }
+  IMX23_REG_CLR(reg, sftrst);
+  while ((IMX23_REG(reg) & sftrst) != 0U) {
+  }
+  IMX23_REG_CLR(reg, clkgate);
+}
 #define IMX23_REG_TOG(addr, v)  IMX23_REG((addr) + 12U) = (uint32_t)(v)
 
 /** @} */
@@ -405,6 +417,7 @@ typedef struct {
 #define IMX23_APBX_CTRL0        (IMX23_APBX_BASE + 0x000U)
 #define IMX23_APBX_CTRL1        (IMX23_APBX_BASE + 0x010U)
 #define IMX23_APBX_CTRL2        (IMX23_APBX_BASE + 0x020U)
+#define IMX23_APBX_CHANNEL_CTRL (IMX23_APBX_BASE + 0x030U)
 
 #define IMX23_DMA_CTRL0_SFTRST          (1U << 31)
 #define IMX23_DMA_CTRL0_CLKGATE         (1U << 30)

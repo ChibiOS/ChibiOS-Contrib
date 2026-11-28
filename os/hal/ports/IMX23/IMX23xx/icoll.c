@@ -29,10 +29,6 @@
 /* Module local definitions.                                                 */
 /*===========================================================================*/
 
-/* Trampoline defined in icoll.S, entered via "bx" from the port IRQ code
-   after it has read HW_ICOLL_VECTOR. */
-extern void imx23_irq_trampoline(void);
-
 /*===========================================================================*/
 /* Module exported variables.                                                */
 /*===========================================================================*/
@@ -40,9 +36,8 @@ extern void imx23_irq_trampoline(void);
 /* Handler table, indexed by ICOLL vector number. NULL = not registered. */
 bool (*imx23_irq_handlers[IMX23_ICOLL_NUM_IRQS])(void);
 
-/* The vector table read by the ICOLL hardware (VBASE). All entries point to
-   the single trampoline, which recovers the vector number from STAT. */
-uint32_t imx23_icoll_vectors[IMX23_ICOLL_NUM_IRQS];
+/* The ICOLL returns an address within this table of branch instructions. */
+extern const uint32_t imx23_icoll_vectors[IMX23_ICOLL_NUM_IRQS];
 
 /*===========================================================================*/
 /* Module local variables.                                                   */
@@ -71,7 +66,6 @@ void icoll_init(void) {
                   IMX23_ICOLL_INTR_ENABLE | IMX23_ICOLL_INTR_ENFIQ |
                   IMX23_ICOLL_INTR_SOFTIRQ | IMX23_ICOLL_INTR_PRIORITY);
     imx23_irq_handlers[i] = NULL;
-    imx23_icoll_vectors[i] = (uint32_t)(uintptr_t)&imx23_irq_trampoline;
   }
 
   /* Vector table base and 4-byte pitch, IRQ routed to the CPU. */

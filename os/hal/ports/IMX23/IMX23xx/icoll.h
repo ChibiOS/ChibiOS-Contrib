@@ -19,10 +19,10 @@
  * @brief   i.MX23 interrupt collector (ICOLL) support.
  *
  * @details The classic ARM port expects ARM_IRQ_VECTOR_REG (HW_ICOLL_VECTOR)
- *          to return the address of the ISR to invoke. The ICOLL computes it
- *          as VBASE + vector_number * 4 * VECTOR_PITCH, so VBASE is pointed
- *          to a 128-entry table whose entries all reference a single
- *          trampoline (icoll.S). The trampoline acknowledges the interrupt
+ *          to return an executable ISR address. The ICOLL returns the address
+ *          of a vector slot, so VBASE points to a 128-entry table of branch
+ *          instructions targeting a single trampoline (icoll_tramp.S).
+ *          The trampoline acknowledges the interrupt
  *          (write to VECTOR, write to LEVELACK) and dispatches to the
  *          registered CH_IRQ_HANDLER through imx23_irq_handlers[].
  *

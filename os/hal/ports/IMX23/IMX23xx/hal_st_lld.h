@@ -18,9 +18,9 @@
  * @file    IMX23/IMX23xx/hal_st_lld.h
  * @brief   i.MX23 ST subsystem low level driver header.
  *
- * @details TIMROT timer 0 is used as a free-running 16-bit down-counter
- *          (software extended to 32 bits via its wrap interrupt), timer 1
- *          as the one-shot alarm. Both tick at IMX23_ST_FREQ.
+ * @details In periodic mode TIMROT timer 0 drives the kernel tick.
+ *          In free-running mode timer 0 is a 16-bit counter extended by a
+ *          wrap interrupt and timer 1 is the one-shot alarm.
  *
  * @addtogroup IMX23
  * @{
@@ -35,15 +35,24 @@
 /* Driver constants.                                                         */
 /*===========================================================================*/
 
-/* Timers run from the 24 MHz always-tick divided by 32 = 750 kHz, so that
-   the ST frequency is a multiple of 1000 (required by the lwIP bindings). */
-#if !defined(IMX23_ST_PRESCALE) || defined(__DOXYGEN__)
-#define IMX23_ST_PRESCALE       IMX23_TIMCTRL_PRESCALE_DIV_BY_32
-#endif
-#define IMX23_ST_SELECT         IMX23_TIMCTRL_SELECT_TICK_ALWAYS
+/* Use the 32 kHz timer clock, a multiple of 1000 for the lwIP bindings. */
+#define IMX23_ST_PRESCALE       IMX23_TIMCTRL_PRESCALE_DIV_BY_1
+#define IMX23_ST_SELECT         IMX23_TIMCTRL_SELECT_32KHZ_XTAL
 
-/* ST counter frequency: must match CH_CFG_ST_FREQUENCY. */
+/* TIMROT input clock frequency. */
 #define IMX23_ST_FREQ           IMX23_TIMROT_TICK_HZ
+
+#if OSAL_ST_MODE == OSAL_ST_MODE_PERIODIC
+#if (OSAL_ST_FREQUENCY == 0) || (IMX23_ST_FREQ % OSAL_ST_FREQUENCY != 0) || \
+    (IMX23_ST_FREQ / OSAL_ST_FREQUENCY < 2) || \
+    (IMX23_ST_FREQ / OSAL_ST_FREQUENCY > 65536)
+#error "Periodic system tick must divide the 32 kHz TIMROT clock"
+#endif
+#elif OSAL_ST_MODE == OSAL_ST_MODE_FREERUNNING
+#if OSAL_ST_FREQUENCY != IMX23_ST_FREQ
+#error "Free-running system timer must use the 32 kHz TIMROT clock"
+#endif
+#endif
 
 /*===========================================================================*/
 /* Driver data structures and types.                                         */

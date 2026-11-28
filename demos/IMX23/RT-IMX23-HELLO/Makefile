@@ -25,6 +25,7 @@ PROJECT = ch
 # The board's board.h defines IMX23_RAM_SIZE, which sizes the memory map.
 #BOARD ?= IMX233_OLINUXINO_MINI
 BOARD ?= IMX23_EVK
+SHELL_ONLY ?= 0
 
 # Imported source files and paths.
 CHIBIOS := ../../../../ChibiOS
@@ -139,6 +140,7 @@ LDSCRIPT = $(BUILDDIR)/IMX23.ld
 # C sources that can be compiled in ARM or THUMB mode.
 CSRC = $(ALLCSRC) \
        main.c \
+       boot_trace.c \
        mbedtls/mbedtls_platform.c
 
 # C++ sources.
@@ -197,7 +199,7 @@ USE_OPT = -O2 -ggdb -fomit-frame-pointer -falign-functions=16 -mfloat-abi=soft \
 USE_COPT =
 USE_CPPOPT = -fno-rtti
 USE_LINK_GC = yes
-USE_LDOPT =
+USE_LDOPT = --wrap=__early_init,--wrap=main,--wrap=halInit,--wrap=imx23_dma_init,--wrap=st_lld_init,--wrap=chSysInit,--wrap=sioStart,--wrap=imx23_lvgl_init,--wrap=lv_init,--wrap=mxs_pxp_init,--wrap=mxs_lcdif_init,--wrap=imx23_lvgl_start,--wrap=mxs_pxp_run
 USE_LTO = no
 USE_THUMB = no
 USE_VERBOSE_COMPILE = no
@@ -220,6 +222,7 @@ CPPWARN = -Wall -Wextra -Wundef
 # mbedTLS config: force-include cfg/mbedtls_config.h in every TU; its
 # MBEDTLS_CONFIG_H guard then suppresses mbedtls's default config.
 UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DLFS_THREADSAFE=0 -DLFS_NO_DEBUG=1 -DLFS_NO_WARN=1 -DLFS_CONFIG=nand_lfs_config.h -DUSE_TLSF_HEAP=1 -include $(CURDIR)/cfg/mbedtls_config.h
+UDEFS += -DIMX23_HELLO_SHELL_ONLY=$(SHELL_ONLY)
 UADEFS =
 UINCDIR = mbedtls
 ULIBDIR =
@@ -233,7 +236,11 @@ RULESPATH = $(CHIBIOS)/os/common/startup/ARM/compilers/GCC
 
 # BUILDDIR is normally set by rules.mk; define it early for LDSCRIPT below.
 ifeq ($(BUILDDIR),)
+ifeq ($(SHELL_ONLY),1)
+  BUILDDIR = build/$(BOARD)-shell
+else
   BUILDDIR = build/$(BOARD)
+endif
 endif
 
 include $(RULESPATH)/rules.mk

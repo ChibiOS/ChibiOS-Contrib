@@ -28,8 +28,23 @@
 
 #include "hal.h"
 #include "icoll.h"
+#include <stddef.h>
 
 #if (HAL_USE_SIO == TRUE) || defined(__DOXYGEN__)
+
+_Static_assert(offsetof(imx23_pl011_t, DR) == 0x00U, "DUART DR offset");
+_Static_assert(offsetof(imx23_pl011_t, RSR_ECR) == 0x04U, "DUART RSR offset");
+_Static_assert(offsetof(imx23_pl011_t, FR) == 0x18U, "DUART FR offset");
+_Static_assert(offsetof(imx23_pl011_t, ILPR) == 0x20U, "DUART ILPR offset");
+_Static_assert(offsetof(imx23_pl011_t, IBRD) == 0x24U, "DUART IBRD offset");
+_Static_assert(offsetof(imx23_pl011_t, FBRD) == 0x28U, "DUART FBRD offset");
+_Static_assert(offsetof(imx23_pl011_t, LCR_H) == 0x2CU, "DUART LCR_H offset");
+_Static_assert(offsetof(imx23_pl011_t, CR) == 0x30U, "DUART CR offset");
+_Static_assert(offsetof(imx23_pl011_t, IFLS) == 0x34U, "DUART IFLS offset");
+_Static_assert(offsetof(imx23_pl011_t, IMSC) == 0x38U, "DUART IMSC offset");
+_Static_assert(offsetof(imx23_pl011_t, RIS) == 0x3CU, "DUART RIS offset");
+_Static_assert(offsetof(imx23_pl011_t, MIS) == 0x40U, "DUART MIS offset");
+_Static_assert(offsetof(imx23_pl011_t, ICR) == 0x44U, "DUART ICR offset");
 
 /*===========================================================================*/
 /* Module local definitions.                                                 */
@@ -252,9 +267,8 @@ msg_t sio_lld_start(SIODriver *siop) {
     framecfg = IMX23_SIO_LLD_8N1;
   }
 
-  /* UART clock: 24MHz XTAL, divider 1 (shared gate with the DUART). */
+  /* UART clock: 24MHz XTAL (shared gate with the DUART). */
   IMX23_REG_CLR(IMX23_CLKCTRL_XTAL, IMX23_CLKCTRL_XTAL_UART_CLK_GATE);
-  IMX23_REG(IMX23_CLKCTRL_XTAL) &= ~IMX23_CLKCTRL_XTAL_DIV_UART;
 
   if (siop->siotype == IMX23_SIO_DUART) {
     imx23_pl011_t *u = pl011(siop);
@@ -340,6 +354,10 @@ void sio_lld_update_enable_flags(SIODriver *siop) {
   if ((siop->enabled & SIO_EV_RXNOTEMPY) != 0U) mask |= IMX23_PL011_RIS_RX;
   if ((siop->enabled & SIO_EV_RXIDLE) != 0U)    mask |= IMX23_PL011_RIS_RT;
   if ((siop->enabled & SIO_EV_TXNOTFULL) != 0U) mask |= IMX23_PL011_RIS_TX;
+  if ((siop->enabled & SIO_EV_FRAMING_ERR) != 0U) mask |= IMX23_PL011_RIS_FE;
+  if ((siop->enabled & SIO_EV_PARITY_ERR) != 0U)  mask |= IMX23_PL011_RIS_PE;
+  if ((siop->enabled & SIO_EV_RXBREAK) != 0U)     mask |= IMX23_PL011_RIS_BE;
+  if ((siop->enabled & SIO_EV_OVERRUN_ERR) != 0U) mask |= IMX23_PL011_RIS_OE;
   uart_set_mask(siop, mask);
 }
 
@@ -355,14 +373,16 @@ sioevents_t sio_lld_get_and_clear_errors(SIODriver *siop) {
   uart_clear_errors(siop, e);
 
   if (siop->siotype == IMX23_SIO_DUART) {
-    events = __sio_reloc_field(e, IMX23_PL011_RIS_PE, 1, SIO_EV_PARITY_ERR_POS) |
-             __sio_reloc_field(e, IMX23_PL011_RIS_FE, 1, SIO_EV_FRAMING_ERR_POS) |
-             __sio_reloc_field(e, IMX23_PL011_RIS_OE, 1, SIO_EV_OVERRUN_ERR_POS);
+    events = ((e & IMX23_PL011_RIS_PE) != 0U ? SIO_EV_PARITY_ERR : 0U) |
+             ((e & IMX23_PL011_RIS_FE) != 0U ? SIO_EV_FRAMING_ERR : 0U) |
+             ((e & IMX23_PL011_RIS_BE) != 0U ? SIO_EV_RXBREAK : 0U) |
+             ((e & IMX23_PL011_RIS_OE) != 0U ? SIO_EV_OVERRUN_ERR : 0U);
   }
   else {
-    events = __sio_reloc_field(e, IMX23_AUART_STAT_PERR, 1, SIO_EV_PARITY_ERR_POS) |
-             __sio_reloc_field(e, IMX23_AUART_STAT_FERR, 1, SIO_EV_FRAMING_ERR_POS) |
-             __sio_reloc_field(e, IMX23_AUART_STAT_OERR, 1, SIO_EV_OVERRUN_ERR_POS);
+    events = ((e & IMX23_AUART_STAT_PERR) != 0U ? SIO_EV_PARITY_ERR : 0U) |
+             ((e & IMX23_AUART_STAT_FERR) != 0U ? SIO_EV_FRAMING_ERR : 0U) |
+             ((e & IMX23_AUART_STAT_BERR) != 0U ? SIO_EV_RXBREAK : 0U) |
+             ((e & IMX23_AUART_STAT_OERR) != 0U ? SIO_EV_OVERRUN_ERR : 0U);
   }
   return events;
 }
@@ -403,19 +423,21 @@ sioevents_t sio_lld_get_events(SIODriver *siop) {
 
   uart_events_raw(siop, &rx, &tx, &rt, &err);
 
-  events = __sio_reloc_field(rx, 1, 0, SIO_EV_RXNOTEMPY_POS) |
-           __sio_reloc_field(rt, 1, 0, SIO_EV_RXIDLE_POS) |
-           __sio_reloc_field(tx, 1, 0, SIO_EV_TXNOTFULL_POS);
+  events = (rx != 0U ? SIO_EV_RXNOTEMPY : 0U) |
+           (rt != 0U ? SIO_EV_RXIDLE : 0U) |
+           (tx != 0U ? SIO_EV_TXNOTFULL : 0U);
 
   if (siop->siotype == IMX23_SIO_DUART) {
-    events |= __sio_reloc_field(err, IMX23_PL011_RIS_PE, 1, SIO_EV_PARITY_ERR_POS) |
-              __sio_reloc_field(err, IMX23_PL011_RIS_FE, 1, SIO_EV_FRAMING_ERR_POS) |
-              __sio_reloc_field(err, IMX23_PL011_RIS_OE, 1, SIO_EV_OVERRUN_ERR_POS);
+    events |= ((err & IMX23_PL011_RIS_PE) != 0U ? SIO_EV_PARITY_ERR : 0U) |
+              ((err & IMX23_PL011_RIS_FE) != 0U ? SIO_EV_FRAMING_ERR : 0U) |
+              ((err & IMX23_PL011_RIS_BE) != 0U ? SIO_EV_RXBREAK : 0U) |
+              ((err & IMX23_PL011_RIS_OE) != 0U ? SIO_EV_OVERRUN_ERR : 0U);
   }
   else {
-    events |= __sio_reloc_field(err, IMX23_AUART_STAT_PERR, 1, SIO_EV_PARITY_ERR_POS) |
-              __sio_reloc_field(err, IMX23_AUART_STAT_FERR, 1, SIO_EV_FRAMING_ERR_POS) |
-              __sio_reloc_field(err, IMX23_AUART_STAT_OERR, 1, SIO_EV_OVERRUN_ERR_POS);
+    events |= ((err & IMX23_AUART_STAT_PERR) != 0U ? SIO_EV_PARITY_ERR : 0U) |
+              ((err & IMX23_AUART_STAT_FERR) != 0U ? SIO_EV_FRAMING_ERR : 0U) |
+              ((err & IMX23_AUART_STAT_BERR) != 0U ? SIO_EV_RXBREAK : 0U) |
+              ((err & IMX23_AUART_STAT_OERR) != 0U ? SIO_EV_OVERRUN_ERR : 0U);
   }
 
   /* TX done: FIFO empty and shifter not busy. */
@@ -525,6 +547,9 @@ void sio_lld_serve_interrupt(SIODriver *siop) {
       }
       if ((events & SIO_EV_RXIDLE) != 0U) {
         rt = (siop->siotype == IMX23_SIO_DUART) ? IMX23_PL011_RIS_RT : IMX23_AUART_INTR_RTIS;
+        if (!uart_rx_empty(siop)) {
+          __sio_wakeup_rx(siop);
+        }
         __sio_wakeup_rxidle(siop);
       }
     }

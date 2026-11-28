@@ -73,13 +73,29 @@ static void clock_set_div(volatile uint32_t *reg, uint32_t mask, uint8_t div) {
 /*===========================================================================*/
 
 uint32_t imx23_clock_cpu_hz(void) {
-  volatile uint32_t *cpu = (volatile uint32_t *)IMX23_CLKCTRL_CPU;
-  uint32_t div = *cpu & IMX23_CLKCTRL_CPU_DIV_CPU_MASK;
+  uint32_t cpu = IMX23_REG(IMX23_CLKCTRL_CPU);
+  uint32_t div;
+  uint32_t frac;
 
-  if (div == 0U) {
-    div = 1U;
+  if ((IMX23_REG(IMX23_CLKCTRL_CLKSEQ) & IMX23_CLKCTRL_CLKSEQ_BYPASS_CPU) != 0U) {
+    div = (cpu & IMX23_CLKCTRL_CPU_DIV_XTAL_MASK) >> 16;
+    osalDbgAssert((div != 0U) &&
+                  ((cpu & IMX23_CLKCTRL_CPU_DIV_XTAL_FRAC_EN) == 0U),
+                  "invalid or fractional CPU XTAL divider");
+    if ((div == 0U) || ((cpu & IMX23_CLKCTRL_CPU_DIV_XTAL_FRAC_EN) != 0U)) {
+      return 0U;
+    }
+    return 24000000U / div;
   }
-  return IMX23_PLL0_HZ / div;
+
+  div = cpu & IMX23_CLKCTRL_CPU_DIV_CPU_MASK;
+  frac = IMX23_REG(IMX23_CLKCTRL_FRAC0) & IMX23_CLKCTRL_FRAC_MASK;
+  osalDbgAssert((div != 0U) && (frac >= 18U) && (frac <= 35U),
+                "invalid CPU PLL divider");
+  if ((div == 0U) || (frac < 18U) || (frac > 35U)) {
+    return 0U;
+  }
+  return (uint32_t)(((uint64_t)IMX23_PLL0_HZ * 18U) / frac / div);
 }
 
 unsigned imx23_clock_current_profile(void) {
