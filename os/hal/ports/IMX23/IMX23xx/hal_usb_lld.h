@@ -41,7 +41,7 @@
 /*===========================================================================*/
 
 /* Number of device endpoints (ci13xxx on i.MX23). */
-#define IMX23_USB_NUM_EP        8U
+#define IMX23_USB_NUM_EP        5U
 
 /* Endpoint queue head (64 bytes) and transfer descriptor (32 bytes). */
 typedef struct {
@@ -109,7 +109,10 @@ typedef struct {
 /* Driver data structures and types.                                         */
 /*===========================================================================*/
 
-#define USB_MAX_ENDPOINTS       IMX23_USB_NUM_EP
+#define USB_MAX_ENDPOINTS       (IMX23_USB_NUM_EP - 1U)
+#define USB_EP0_STATUS_STAGE    USB_EP0_STATUS_STAGE_SW
+#define USB_SET_ADDRESS_MODE    USB_LATE_SET_ADDRESS
+#define USB_SET_ADDRESS_ACK_HANDLING USB_SET_ADDRESS_ACK_SW
 
 /**
  * @brief   Type of an IN endpoint state structure.
@@ -188,7 +191,7 @@ struct USBDriver {
   usbstate_t                    saved_state;
   /* ci13xxx specific fields (QH list is a static 2048-aligned array in
      the .c file). */
-  imx23_usb_td_t                td[2U * IMX23_USB_NUM_EP];
+  imx23_usb_td_t                td[2U * IMX23_USB_NUM_EP] __attribute__((aligned(32)));
   imx23_usb_td_t                *td_in[IMX23_USB_NUM_EP];
   imx23_usb_td_t                *td_out[IMX23_USB_NUM_EP];
 };
@@ -238,6 +241,37 @@ extern "C" {
   void usb_lld_stall_in(USBDriver *usbp, usbep_t ep);
   void usb_lld_clear_out(USBDriver *usbp, usbep_t ep);
   void usb_lld_clear_in(USBDriver *usbp, usbep_t ep);
+#if defined(GDB_USB_INSPECT)
+  typedef enum {
+    IMX23_USB_POLL_RX_IDLE,
+    IMX23_USB_POLL_RX_PENDING,
+    IMX23_USB_POLL_RX_READY,
+    IMX23_USB_POLL_RX_ERROR
+  } imx23_usb_poll_rx_status_t;
+
+  /* The caller must suspend the endpoint's normal owner before claiming it.
+     Claim, start, result and release require interrupts masked. Start arms a
+     single receive; the buffer must remain valid until completion or release.
+     The ISR records completion while interrupts are enabled. Result consumes
+     READY and returns the endpoint to IDLE; ERROR persists until release.
+     With interrupts masked, receive_wait starts an idle receive or waits for
+     the existing receive using the same buffer and capacity. Blocking OUT
+     transfers require IDLE; blocking IN transfers may run alongside a receive.
+     All blocking transfers require interrupts masked throughout. Release cancels
+     pending DMA before the normal endpoint owner is resumed. */
+  bool imx23_usb_poll_claim(USBDriver *usbp, usbep_t ep);
+  bool imx23_usb_poll_receive_start(USBDriver *usbp, usbep_t ep,
+                                    uint8_t *buffer, size_t capacity);
+  imx23_usb_poll_rx_status_t imx23_usb_poll_receive_result(
+      USBDriver *usbp, usbep_t ep, size_t *transferred);
+  bool imx23_usb_poll_receive_wait(USBDriver *usbp, usbep_t ep,
+                                   uint8_t *buffer, size_t capacity,
+                                   size_t *transferred);
+  bool imx23_usb_poll_transfer(USBDriver *usbp, usbep_t ep, bool in,
+                               uint8_t *buffer, size_t capacity,
+                               size_t *transferred);
+  bool imx23_usb_poll_release(USBDriver *usbp, usbep_t ep);
+#endif
 #ifdef __cplusplus
 }
 #endif

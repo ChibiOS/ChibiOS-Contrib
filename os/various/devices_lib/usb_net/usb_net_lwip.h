@@ -36,6 +36,8 @@
 #include "lwip/netif.h"
 #include "lwip/ip4_addr.h"
 
+#define USB_NET_RX_SLOTS 4U
+
 /*===========================================================================*/
 /* Module data structures and types.                                         */
 /*===========================================================================*/
@@ -46,6 +48,13 @@ typedef struct {
   ip4_addr_t        ipaddr;
   ip4_addr_t        netmask;
   ip4_addr_t        gw;
+  uint8_t           mac[6];
+  binary_semaphore_t rx_ready;
+  unsigned          rx_head;
+  unsigned          rx_tail;
+  uint16_t          rx_len[USB_NET_RX_SLOTS];
+  uint8_t           rx_frames[USB_NET_RX_SLOTS][USB_RNDIS_MAX_FRAME];
+  uint32_t          rx_dropped;
   /* Flat staging buffer for chained TX pbufs. */
   uint8_t           tx_flat[USB_RNDIS_MAX_FRAME];
 } usb_net_lwip_t;
@@ -57,10 +66,11 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
-  void usb_net_lwip_init(usb_net_lwip_t *np, usb_rndis_t *rp, USBDriver *usbp,
-                         const uint8_t mac[6],
+  /* The caller must start lwIP first and provide distinct device and host MACs. */
+  err_t usb_net_lwip_init(usb_net_lwip_t *np, usb_rndis_t *rp, USBDriver *usbp,
+                         const uint8_t device_mac[6], const uint8_t host_mac[6],
                          const ip4_addr_t *ip, const ip4_addr_t *nm,
-                         const ip4_addr_t *gw);
+                         const ip4_addr_t *gw, bool make_default);
   struct netif *usb_net_lwip_netif(usb_net_lwip_t *np);
 #ifdef __cplusplus
 }

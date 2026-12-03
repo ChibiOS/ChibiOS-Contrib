@@ -36,6 +36,10 @@
 
 #define EP_BULK                 1U          /* bulk IN + OUT share EP1      */
 #define EP_INTR                 2U          /* CDC notification IN          */
+#if USB_RNDIS_USE_SERIAL
+#define EP_SERIAL_BULK          3U
+#define EP_SERIAL_INTR          4U
+#endif
 
 #define RNDIS_DATA_HDR_LEN      44U
 
@@ -52,6 +56,16 @@ static usb_rndis_t *rndis;      /* single instance (one USB device)       */
 /* EP states. */
 static USBInEndpointState  ep1_in_state, ep2_in_state;
 static USBOutEndpointState ep1_out_state;
+#if USB_RNDIS_USE_SERIAL
+static USBInEndpointState ep3_in_state, ep4_in_state;
+static USBOutEndpointState ep3_out_state;
+static SerialUSBDriver serial_usb;
+static SerialUSBConfig serial_usb_cfg;
+static volatile uint32_t serial_epoch;
+static volatile uint32_t serial_bus_epoch;
+static bool serial_exclusive;
+static bool serial_reconfigured;
+#endif
 
 /* EP0 OUT scratch for class requests with an OUT data stage
    (CDC SEND_ENCAPSULATED_COMMAND carrying a RNDIS message). */
@@ -70,8 +84,11 @@ static uint32_t rndis_resp_len;
 static const uint8_t device_desc_data[] = {
   0x12, USB_DESCRIPTOR_DEVICE,
   0x00, 0x02,                     /* bcdUSB 2.0                       */
-  0x02,                           /* bDeviceClass: CDC                */
-  0x00, 0x00,                     /* subclass, protocol               */
+#if USB_RNDIS_USE_SERIAL
+  0xEF, 0x02, 0x01,              /* Composite device with IADs.      */
+#else
+  0x02, 0x00, 0x00,              /* CDC device.                      */
+#endif
   64U,                            /* bMaxPacketSize0                  */
   0x25, 0x05,                     /* idVendor 0x0525                  */
   0xA1, 0xA4,                     /* idProduct 0xA4A1                 */
@@ -85,13 +102,19 @@ static const uint8_t device_desc_data[] = {
 static const uint8_t config_desc_data[] = {
   /* Configuration descriptor. */
   0x09, USB_DESCRIPTOR_CONFIGURATION,
-  67U, 0x00,                      /* wTotalLength                     */
-  0x02,                           /* bNumInterfaces                   */
+#if USB_RNDIS_USE_SERIAL
+  141U, 0x00, 0x04,              /* Total length, interfaces.        */
+#else
+  67U, 0x00, 0x02,
+#endif
   0x01,                           /* bConfigurationValue              */
   0x00,                           /* iConfiguration                   */
   0xC0,                           /* bmAttributes: self powered       */
   0x32,                           /* bMaxPower = 100mA                */
 
+#if USB_RNDIS_USE_SERIAL
+  0x08, 0x0B, 0x00, 0x02, 0x02, 0x02, 0xFF, 0x00,
+#endif
   /* Interface 0: CDC control. */
   0x09, USB_DESCRIPTOR_INTERFACE,
   0x00, 0x00,                     /* bInterfaceNumber, alt            */
@@ -124,16 +147,29 @@ static const uint8_t config_desc_data[] = {
   0x81, 0x02, 0x00, 0x02, 0x00,   /* EP1 IN bulk 512                  */
   /* Bulk OUT endpoint 1. */
   0x07, USB_DESCRIPTOR_ENDPOINT,
-  0x01, 0x02, 0x00, 0x02, 0x00    /* EP1 OUT bulk 512                 */
+  0x01, 0x02, 0x00, 0x02, 0x00,   /* EP1 OUT bulk 512                 */
+#if USB_RNDIS_USE_SERIAL
+  /* CDC ACM interfaces 2 and 3. */
+  0x08, 0x0B, 0x02, 0x02, 0x02, 0x02, 0x01, 0x00,
+  0x09, USB_DESCRIPTOR_INTERFACE, 0x02, 0x00, 0x01, 0x02, 0x02, 0x01, 0x00,
+  0x05, 0x24, 0x00, 0x10, 0x01,
+  0x05, 0x24, 0x01, 0x00, 0x03,
+  0x04, 0x24, 0x02, 0x02,
+  0x05, 0x24, 0x06, 0x02, 0x03,
+  0x07, USB_DESCRIPTOR_ENDPOINT, 0x84, 0x03, 0x08, 0x00, 0x0A,
+  0x09, USB_DESCRIPTOR_INTERFACE, 0x03, 0x00, 0x02, 0x0A, 0x00, 0x00, 0x00,
+  0x07, USB_DESCRIPTOR_ENDPOINT, 0x83, 0x02, 0x00, 0x02, 0x00,
+  0x07, USB_DESCRIPTOR_ENDPOINT, 0x03, 0x02, 0x00, 0x02, 0x00,
+#endif
 };
 
 static const uint8_t str0_data[] = { 0x04, USB_DESCRIPTOR_STRING, 0x09, 0x04 };
 static const uint8_t str1_data[] = {
-  18U, USB_DESCRIPTOR_STRING,
+  16U, USB_DESCRIPTOR_STRING,
   'C', 0, 'h', 0, 'i', 0, 'b', 0, 'i', 0, 'O', 0, 'S', 0
 };
 static const uint8_t str2_data[] = {
-  22U, USB_DESCRIPTOR_STRING,
+  26U, USB_DESCRIPTOR_STRING,
   'R', 0, 'N', 0, 'D', 0, 'I', 0, 'S', 0, ' ', 0, 'G', 0, 'a', 0, 'd', 0,
   'g', 0, 'e', 0, 't', 0
 };
@@ -166,40 +202,56 @@ static void put_le32(uint8_t *p, uint32_t v) {
   p[3] = (uint8_t)(v >> 24);
 }
 
-/* Build a RNDIS *_CMPLT response in rndis_resp, returns its length. */
 static uint32_t rndis_response(uint32_t msg_type, uint32_t request_id,
                                uint32_t status, const uint8_t *data,
                                uint32_t data_len) {
   uint8_t *p = rndis_resp;
-  uint32_t total = 44U + data_len;
+  uint32_t header_len = msg_type == RNDIS_QUERY_CMPLT ? 24U :
+                        msg_type == RNDIS_INIT_CMPLT ? 52U : 16U;
+  uint32_t total = header_len + data_len;
 
-  memset(p, 0, 44U);
+  memset(p, 0, total);
   put_le32(p + 0, msg_type);
   put_le32(p + 4, total);
-  put_le32(p + 8, request_id);
-  put_le32(p + 12, status);
+  if (msg_type == RNDIS_RESET_CMPLT) {
+    put_le32(p + 8, status);
+    put_le32(p + 12, 1U);             /* Addressing information lost. */
+  }
+  else {
+    put_le32(p + 8, request_id);
+    put_le32(p + 12, status);
+  }
   if (msg_type == RNDIS_QUERY_CMPLT) {
-    put_le32(p + 16, data_len);          /* BytesWritten                  */
-    put_le32(p + 20, 44U);               /* InformationBufferOffset       */
-    put_le32(p + 36, data_len);          /* InformationBufferLength       */
+    put_le32(p + 16, data_len);
+    put_le32(p + 20, data_len != 0U ? 16U : 0U);
+  }
+  else if (msg_type == RNDIS_INIT_CMPLT) {
+    put_le32(p + 16, 1U);             /* RNDIS 1.0, connectionless 802.3 */
+    put_le32(p + 24, 1U);
+    put_le32(p + 32, 1U);             /* One packet per message. */
+    put_le32(p + 36, sizeof(rndis->rx_buf));
   }
   if (data_len != 0U) {
-    memcpy(p + 44U, data, data_len);
+    memcpy(p + header_len, data, data_len);
   }
   return total;
 }
 
 static uint32_t rndis_query_oid(uint32_t oid, uint32_t request_id) {
-  uint8_t buf[64U];
+  uint8_t buf[128U];
   uint32_t n = 0U;
 
   switch (oid) {
   case OID_GEN_SUPPORTED_LIST: {
     static const uint32_t oids[] = {
-      OID_GEN_HARDWARE_STATUS, OID_GEN_MEDIA_CONNECT_STATUS,
-      OID_GEN_MEDIA_SUPPORTED, OID_GEN_MAXIMUM_FRAME_SIZE,
+      OID_GEN_SUPPORTED_LIST, OID_GEN_HARDWARE_STATUS,
+      OID_GEN_MEDIA_SUPPORTED, OID_GEN_MEDIA_IN_USE,
+      OID_GEN_MAXIMUM_FRAME_SIZE, OID_GEN_LINK_SPEED,
+      OID_GEN_CURRENT_PACKET_FILTER, OID_GEN_MAX_TOTAL_SIZE,
+      OID_GEN_MEDIA_CONNECT_STATUS, OID_GEN_PHYSICAL_MEDIUM,
       OID_802_3_PERMANENT_ADDRESS, OID_802_3_CURRENT_ADDRESS,
-      OID_GEN_XMIT_OK,
+      OID_802_3_MULTICAST_LIST, OID_802_3_MAXIMUM_LIST_SIZE,
+      OID_GEN_XMIT_OK, OID_GEN_RCV_OK,
     };
     for (unsigned i = 0U; i < sizeof(oids) / sizeof(oids[0]); i++) {
       put_le32(buf + n, oids[i]);
@@ -211,17 +263,30 @@ static uint32_t rndis_query_oid(uint32_t oid, uint32_t request_id) {
     put_le32(buf, 0U); n = 4U; break;
   case OID_GEN_MEDIA_CONNECT_STATUS:
     put_le32(buf, RNDIS_MEDIA_CONNECTED); n = 4U; break;
-  case OID_GEN_MEDIA_SUPPORTED:         /* NdisMedium802_3               */
-    put_le32(buf, 1U); n = 4U; break;
+  case OID_GEN_MEDIA_SUPPORTED:
+  case OID_GEN_MEDIA_IN_USE:           /* NdisMedium802_3 */
+  case OID_GEN_PHYSICAL_MEDIUM:         /* NdisPhysicalMediumUnspecified */
+  case OID_GEN_XMIT_OK:
+  case OID_GEN_RCV_OK:
+    put_le32(buf, 0U); n = 4U; break;
   case OID_GEN_MAXIMUM_FRAME_SIZE:
-    put_le32(buf, 1514U); n = 4U; break;
+    put_le32(buf, 1500U); n = 4U; break;
   case OID_GEN_MAX_TOTAL_SIZE:
-    put_le32(buf, 1514U + 44U + 14U); n = 4U; break;
+    put_le32(buf, 1514U); n = 4U; break;
+  case OID_GEN_LINK_SPEED:
+    put_le32(buf, 100000U); n = 4U; break;
+  case OID_GEN_CURRENT_PACKET_FILTER:
+    put_le32(buf, rndis->packet_filter); n = 4U; break;
+  case OID_802_3_MULTICAST_LIST:
+    break;
+  case OID_802_3_MAXIMUM_LIST_SIZE:
+    put_le32(buf, 1U); n = 4U; break;
   case OID_802_3_PERMANENT_ADDRESS:
   case OID_802_3_CURRENT_ADDRESS:
     memcpy(buf, rndis->mac, 6U); n = 6U; break;
   default:
-    put_le32(buf, 0U); n = 4U; break;
+    return rndis_response(RNDIS_QUERY_CMPLT, request_id,
+                          RNDIS_STATUS_NOT_SUPPORTED, NULL, 0U);
   }
   return rndis_response(RNDIS_QUERY_CMPLT, request_id, RNDIS_STATUS_SUCCESS,
                         buf, n);
@@ -237,48 +302,88 @@ static void send_notification(USBDriver *usbp) {
   notif[2] = 0x00; notif[3] = 0x00;    /* wValue  */
   notif[4] = 0x00; notif[5] = 0x00;    /* wIndex  */
   notif[6] = 0x00; notif[7] = 0x00;    /* wLength */
-  usbStartTransmitI(usbp, EP_INTR, notif, sizeof(notif));
+  osalSysLockFromISR();
+  if (!usbGetTransmitStatusI(usbp, EP_INTR)) {
+    usbStartTransmitI(usbp, EP_INTR, notif, sizeof(notif));
+  }
+  osalSysUnlockFromISR();
 }
 
 /* A RNDIS message arrived on EP0 via SEND_ENCAPSULATED_COMMAND: process it
    and stage the response for the following GET_ENCAPSULATED_RESPONSE. */
 static void rndis_handle_msg(const uint8_t *msg, uint32_t len) {
-  uint32_t type, req_id;
+  uint32_t type, req_id, msg_len, status;
 
-  if (len < 16U) {
+  if (len < 12U) {
     return;
   }
   type   = get_le32(msg + 0);
+  msg_len = get_le32(msg + 4);
   req_id = get_le32(msg + 8);
+  if (msg_len < 12U || msg_len > len) {
+    return;
+  }
 
   switch (type) {
   case RNDIS_INIT_MSG:
+    if (msg_len < 24U) return;
     rndis->initialized = true;
+    rndis->packet_filter = 0U;
     rndis_resp_len = rndis_response(RNDIS_INIT_CMPLT, req_id,
                                     RNDIS_STATUS_SUCCESS, NULL, 0U);
     send_notification(rndis->usbp);
     break;
   case RNDIS_QUERY_MSG:
-    if (len >= 16U) {
-      rndis_resp_len = rndis_query_oid(get_le32(msg + 12), req_id);
-    }
+    if (msg_len < 28U) return;
+    rndis_resp_len = rndis_query_oid(get_le32(msg + 12), req_id);
     send_notification(rndis->usbp);
     break;
   case RNDIS_SET_MSG:
+    if (msg_len < 28U) return;
+    status = RNDIS_STATUS_NOT_SUPPORTED;
+    if (get_le32(msg + 12) == OID_GEN_CURRENT_PACKET_FILTER) {
+      uint32_t data_len = get_le32(msg + 16);
+      uint32_t data_off = get_le32(msg + 20);
+      if (data_len != 4U || data_off < 20U ||
+          data_off > msg_len - 8U || data_len > msg_len - 8U - data_off) {
+        status = RNDIS_STATUS_INVALID_DATA;
+      }
+      else {
+        rndis->packet_filter = get_le32(msg + 8U + data_off);
+        status = RNDIS_STATUS_SUCCESS;
+      }
+    }
+    else if (get_le32(msg + 12) == OID_802_3_MULTICAST_LIST) {
+      uint32_t data_len = get_le32(msg + 16);
+      uint32_t data_off = get_le32(msg + 20);
+      if (data_len == 0U ||
+          (data_len == 6U && data_off >= 20U &&
+           data_off <= msg_len - 8U && data_len <= msg_len - 8U - data_off)) {
+        status = RNDIS_STATUS_SUCCESS;
+      }
+      else {
+        status = RNDIS_STATUS_INVALID_DATA;
+      }
+    }
     rndis_resp_len = rndis_response(RNDIS_SET_CMPLT, req_id,
-                                    RNDIS_STATUS_SUCCESS, NULL, 0U);
+                                    status, NULL, 0U);
     send_notification(rndis->usbp);
     break;
   case RNDIS_RESET_MSG:
-    rndis->initialized = false;
+    rndis->packet_filter = 0U;
     rndis_resp_len = rndis_response(RNDIS_RESET_CMPLT, req_id,
                                     RNDIS_STATUS_SUCCESS, NULL, 0U);
     send_notification(rndis->usbp);
     break;
   case RNDIS_KEEPALIVE_MSG:
-    rndis->rndis_state = RNDIS_STATUS_SUCCESS;
     rndis_resp_len = rndis_response(RNDIS_KEEPALIVE_CMPLT, req_id,
                                     RNDIS_STATUS_SUCCESS, NULL, 0U);
+    send_notification(rndis->usbp);
+    break;
+  case RNDIS_HALT_MSG:
+    rndis->initialized = false;
+    rndis->packet_filter = 0U;
+    rndis_resp_len = 0U;
     break;
   default:
     break;
@@ -288,8 +393,10 @@ static void rndis_handle_msg(const uint8_t *msg, uint32_t len) {
 /* EP0 endcb for the SEND_ENCAPSULATED_COMMAND data stage. */
 static void ep0_cmd_endcb(USBDriver *usbp) {
 
-  (void)usbp;
-  rndis_handle_msg(ep0_out_buf, ep0_out_len);
+  size_t received = usbGetReceiveTransactionSizeX(usbp, 0U);
+  if (received <= ep0_out_len) {
+    rndis_handle_msg(ep0_out_buf, (uint32_t)received);
+  }
 }
 
 /* Class/vendor request hook (called for every setup packet, setup already
@@ -303,29 +410,47 @@ static bool requests_hook(USBDriver *usbp) {
     return false;   /* standard requests handled by the core */
   }
 
-  if ((bm & USB_RTYPE_RECIPIENT_MASK) != USB_RTYPE_RECIPIENT_INTERFACE) {
+  if ((bm & USB_RTYPE_RECIPIENT_MASK) != USB_RTYPE_RECIPIENT_INTERFACE ||
+      usbp->setup[5] != 0U) {
     return false;
   }
+
+#if USB_RNDIS_USE_SERIAL
+  if (usbp->setup[4] == 2U) {
+    if ((req == CDC_GET_LINE_CODING && bm == 0xA1U && len == 7U) ||
+        (req == CDC_SET_LINE_CODING && bm == 0x21U && len == 7U) ||
+        (req == CDC_SET_CONTROL_LINE_STATE && bm == 0x21U && len == 0U)) {
+      if (req == CDC_SET_CONTROL_LINE_STATE && (usbp->setup[2] & 1U) == 0U)
+        serial_epoch++;
+      return sduRequestsHook(usbp);
+    }
+    return false;
+  }
+#endif
+  if (usbp->setup[4] != 0U) return false;
 
   switch (req) {
   case CDC_SEND_ENCAPSULATED_COMMAND:
     /* OUT data stage: the core arms EP0 RX with ep0next/ep0n and calls
        ep0endcb when done. */
+    if (bm != 0x21U || len > sizeof(ep0_out_buf)) return false;
     ep0_out_len = len;
-    if (ep0_out_len > sizeof(ep0_out_buf)) {
-      ep0_out_len = sizeof(ep0_out_buf);
-    }
+    rndis_resp_len = 0U;
     usbSetupTransfer(usbp, ep0_out_buf, ep0_out_len, ep0_cmd_endcb);
     return true;
   case CDC_GET_ENCAPSULATED_RESPONSE:
     /* IN data stage: return the staged RNDIS response. */
-    usbSetupTransfer(usbp, rndis_resp, rndis_resp_len, NULL);
+    if (bm != 0xA1U) return false;
+    if (rndis_resp_len == 0U) {
+      rndis_resp[0] = 0U;
+      usbSetupTransfer(usbp, rndis_resp, 1U, NULL);
+    }
+    else {
+      usbSetupTransfer(usbp, rndis_resp, rndis_resp_len, NULL);
+    }
     return true;
   default:
-    /* SET_LINE_CODING, SET_CONTROL_LINE_STATE, SEND_BREAK, ...: accept
-       with a zero-length status. */
-    usbSetupTransfer(usbp, NULL, 0U, NULL);
-    return true;
+    return false;
   }
 }
 
@@ -354,20 +479,26 @@ static const USBDescriptor *get_descriptor(USBDriver *usbp, uint8_t dtype,
 static void ep1_out_cb(USBDriver *usbp, usbep_t ep) {
   USBOutEndpointState *osp = usbp->epc[ep]->out_state;
   const uint8_t *msg = rndis->rx_buf;
-  uint32_t data_off, data_len;
+  uint32_t data_off, data_len, msg_len;
 
-  if (osp->rxcnt >= 16U && get_le32(msg + 0) == RNDIS_PACKET_MSG) {
+  if (osp->rxcnt >= RNDIS_DATA_HDR_LEN &&
+      get_le32(msg + 0) == RNDIS_PACKET_MSG) {
+    msg_len = get_le32(msg + 4);
     data_off = get_le32(msg + 8);
     data_len = get_le32(msg + 12);
-    if (data_off >= RNDIS_DATA_HDR_LEN &&
-        data_off + data_len <= osp->rxcnt && data_len != 0U) {
+    if (msg_len <= osp->rxcnt && msg_len >= RNDIS_DATA_HDR_LEN &&
+        data_off >= RNDIS_DATA_HDR_LEN - 8U &&
+        data_off <= msg_len - 8U && data_len <= msg_len - 8U - data_off &&
+        data_len >= 14U && data_len <= USB_RNDIS_MAX_FRAME) {
       if (rndis->rx_cb != NULL) {
-        rndis->rx_cb(msg + data_off, (uint16_t)data_len, rndis->rx_arg);
+        rndis->rx_cb(msg + 8U + data_off, (uint16_t)data_len, rndis->rx_arg);
       }
     }
   }
   /* Re-arm the OUT endpoint. */
+  osalSysLockFromISR();
   usbStartReceiveI(usbp, ep, rndis->rx_buf, sizeof(rndis->rx_buf));
+  osalSysUnlockFromISR();
 }
 
 /* Bulk IN callback: frame delivered to the host. */
@@ -410,22 +541,72 @@ static USBEndpointConfig rndis_ep2_cfg = {
   .setup_buf    = NULL
 };
 
+#if USB_RNDIS_USE_SERIAL
+static const USBEndpointConfig serial_ep3_cfg = {
+  .ep_mode = USB_EP_MODE_TYPE_BULK,
+  .in_cb = sduDataTransmitted,
+  .out_cb = sduDataReceived,
+  .in_maxsize = 512U,
+  .out_maxsize = 512U,
+  .in_state = &ep3_in_state,
+  .out_state = &ep3_out_state,
+  .ep_buffers = 1U
+};
+
+static const USBEndpointConfig serial_ep4_cfg = {
+  .ep_mode = USB_EP_MODE_TYPE_INTR,
+  .in_cb = sduInterruptTransmitted,
+  .in_maxsize = 8U,
+  .in_state = &ep4_in_state,
+  .ep_buffers = 1U
+};
+
+static void sof_cb(USBDriver *usbp) {
+  (void)usbp;
+  osalSysLockFromISR();
+  if (!serial_exclusive) sduSOFHookI(&serial_usb);
+  osalSysUnlockFromISR();
+}
+#endif
+
 static void event_cb(USBDriver *usbp, usbevent_t event) {
 
   switch (event) {
   case USB_EVENT_CONFIGURED:
+    osalSysLockFromISR();
     usbInitEndpointI(usbp, EP_BULK, &rndis_ep1_cfg);
     usbInitEndpointI(usbp, EP_INTR, &rndis_ep2_cfg);
+#if USB_RNDIS_USE_SERIAL
+    usbInitEndpointI(usbp, EP_SERIAL_BULK, &serial_ep3_cfg);
+    usbInitEndpointI(usbp, EP_SERIAL_INTR, &serial_ep4_cfg);
+    if (serial_exclusive) serial_reconfigured = true;
+    else sduConfigureHookI(&serial_usb);
+#endif
     rndis->configured = true;
     /* Start listening on the bulk OUT endpoint. */
     usbStartReceiveI(usbp, EP_BULK, rndis->rx_buf, sizeof(rndis->rx_buf));
+    osalSysUnlockFromISR();
     break;
   case USB_EVENT_UNCONFIGURED:
   case USB_EVENT_RESET:
+#if USB_RNDIS_USE_SERIAL
+    serial_epoch++;
+    serial_bus_epoch++;
+    osalSysLockFromISR();
+    sduSuspendHookI(&serial_usb);
+    osalSysUnlockFromISR();
+#endif
     rndis->configured  = false;
     rndis->initialized = false;
+    rndis->packet_filter = 0U;
     rndis->tx_busy     = false;
     break;
+#if USB_RNDIS_USE_SERIAL
+  case USB_EVENT_SUSPEND:
+    serial_epoch++;
+    serial_bus_epoch++;
+    break;
+#endif
   default:
     break;
   }
@@ -435,7 +616,11 @@ static const USBConfig rndis_usb_cfg = {
   .event_cb          = event_cb,
   .get_descriptor_cb = get_descriptor,
   .requests_hook_cb  = requests_hook,
+#if USB_RNDIS_USE_SERIAL
+  .sof_cb            = sof_cb,
+#else
   .sof_cb            = NULL,
+#endif
 };
 
 /*===========================================================================*/
@@ -453,21 +638,75 @@ void usb_rndis_init(usb_rndis_t *rp, USBDriver *usbp, const uint8_t mac[6],
   rndis = rp;
 }
 
-void usb_rndis_start(usb_rndis_t *rp) {
+bool usb_rndis_start(usb_rndis_t *rp) {
 
-  usbStart(rp->usbp, &rndis_usb_cfg);
+#if USB_RNDIS_USE_SERIAL
+  sduObjectInit(&serial_usb);
+  serial_usb_cfg.usbp = rp->usbp;
+  serial_usb_cfg.bulk_in = EP_SERIAL_BULK;
+  serial_usb_cfg.bulk_out = EP_SERIAL_BULK;
+  serial_usb_cfg.int_in = EP_SERIAL_INTR;
+  if (sduStart(&serial_usb, &serial_usb_cfg) != HAL_RET_SUCCESS) return false;
+#endif
+  if (usbStart(rp->usbp, &rndis_usb_cfg) != HAL_RET_SUCCESS) {
+#if USB_RNDIS_USE_SERIAL
+    sduStop(&serial_usb);
+#endif
+    return false;
+  }
   usbConnectBus(rp->usbp);
+  return true;
 }
+
+#if USB_RNDIS_USE_SERIAL
+SerialUSBDriver *usb_rndis_serial(void) {
+  return &serial_usb;
+}
+
+uint32_t usb_rndis_serial_epoch(void) {
+  return serial_epoch;
+}
+
+uint32_t usb_rndis_serial_bus_epoch(void) {
+  return serial_bus_epoch;
+}
+
+bool usb_rndis_serial_acquireI(void) {
+  if (serial_exclusive || rndis == NULL || !rndis->configured ||
+      usbGetDriverStateI(rndis->usbp) != USB_ACTIVE) return false;
+  serial_exclusive = true;
+  serial_reconfigured = false;
+  sduSuspendHookI(&serial_usb);
+  return true;
+}
+
+bool usb_rndis_serial_releaseI(bool endpoint_flushed, bool link_intact) {
+  if (!serial_exclusive) return false;
+  serial_exclusive = false;
+  if (link_intact && rndis != NULL && rndis->configured &&
+      usbGetDriverStateI(rndis->usbp) == USB_ACTIVE) {
+    if (endpoint_flushed || serial_reconfigured) sduConfigureHookI(&serial_usb);
+    else sduWakeupHookI(&serial_usb);
+  }
+  else {
+    sduSuspendHookI(&serial_usb);
+  }
+  return true;
+}
+#endif
 
 bool usb_rndis_send(usb_rndis_t *rp, const uint8_t *frame, uint16_t len) {
   uint8_t *p = rp->tx_buf;
+  uint16_t frame_len = len;
+  uint16_t transfer_len;
 
-  if (!rp->configured || len > USB_RNDIS_MAX_FRAME) {
+  if (len < 14U || len > USB_RNDIS_MAX_FRAME) {
     return false;
   }
 
   osalSysLock();
-  if (rp->tx_busy) {
+  if (!rp->configured || !rp->initialized || rp->packet_filter == 0U ||
+      rp->tx_busy) {
     osalSysUnlock();
     return false;
   }
@@ -475,23 +714,31 @@ bool usb_rndis_send(usb_rndis_t *rp, const uint8_t *frame, uint16_t len) {
     memset(p + RNDIS_DATA_HDR_LEN + len, 0, 60U - len);
     len = 60U;
   }
+  transfer_len = (uint16_t)(RNDIS_DATA_HDR_LEN + len);
+  if ((transfer_len % 512U) == 0U) {
+    p[transfer_len++] = 0U;
+  }
   memset(p, 0, RNDIS_DATA_HDR_LEN);
   put_le32(p + 0, RNDIS_PACKET_MSG);
-  put_le32(p + 4, RNDIS_DATA_HDR_LEN + len);
-  put_le32(p + 8, RNDIS_DATA_HDR_LEN);      /* DataOffset                 */
+  put_le32(p + 4, transfer_len);
+  put_le32(p + 8, RNDIS_DATA_HDR_LEN - 8U); /* DataOffset                 */
   put_le32(p + 12, len);                     /* DataLength                 */
-  memcpy(p + RNDIS_DATA_HDR_LEN, frame, len);
+  memcpy(p + RNDIS_DATA_HDR_LEN, frame, frame_len);
 
   rp->tx_busy = true;
-  rp->tx_len  = (uint16_t)(RNDIS_DATA_HDR_LEN + len);
+  rp->tx_len  = transfer_len;
   usbStartTransmitI(rp->usbp, EP_BULK, rp->tx_buf, rp->tx_len);
   osalSysUnlock();
   return true;
 }
 
 bool usb_rndis_link_up(usb_rndis_t *rp) {
+  bool up;
 
-  return rp->configured && rp->initialized;
+  osalSysLock();
+  up = rp->configured && rp->initialized && rp->packet_filter != 0U;
+  osalSysUnlock();
+  return up;
 }
 
 /** @} */
