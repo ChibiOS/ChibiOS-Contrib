@@ -15,7 +15,7 @@
 */
 
 /**
- * @file    devices_lib/crypto/mxs_dcp.h
+ * @file    RT-IMX23-HELLO/drivers/mxs_dcp.h
  * @brief   MXS-family DCP (Data Co-Path) hardware crypto engine driver
  *          (i.MX23 / i.MX28 / STMP37xx).
  *

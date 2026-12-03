@@ -18,14 +18,9 @@
  * @file    IMX23/IMX23xx/imx23_lradc.h
  * @brief   i.MX23 LRADC (low-resolution ADC, 8 channels) + 4-wire touch.
  *
- * @details Register map per the i.MX23 reference manual (matches the
- *          bootlets regs-lradc.h): CTRL0 0x00, CTRL1 0x10, CTRL2 0x20,
- *          CTRL3 0x30, STATUS 0x40, CHn 0x50+0x10n, DELAYn 0xD0+0x10n,
- *          CTRL4 0x140. Conversions are scheduled through DELAY0 and
- *          channel 0; results are read polled from CTRL1/CH0.
+ * @details Conversions use logical channel 0 and poll CTRL1/CH0.
  *
- *          The EVK's 4.3" LCD has a 4-wire resistive touch panel on the
- *          LRADC (see imx23-evk.dts: fsl,lradc-touchscreen-wires = <4>);
+ *          The EVK device tree describes a 4-wire resistive touch panel;
  *          imx23_lradc_touch_read() drives the plates via the CTRL0
  *          switches and senses through the channels selected in CTRL4.
  *
@@ -52,35 +47,33 @@
 #define IMX23_LRADC_DELAY(n)        (IMX23_LRADC_BASE + 0xD0U + (uint32_t)(n) * 0x10U)
 #define IMX23_LRADC_CTRL4           (IMX23_LRADC_BASE + 0x140U)
 
-/* CTRL0 bits (i.MX23 RM / U-Boot regs-lradc.h). */
+/* CTRL0 bits for i.MX23 (the i.MX28 switch layout differs). */
 #define IMX23_LRADC_CTRL0_SFTRST            (1U << 31)
 #define IMX23_LRADC_CTRL0_CLKGATE           (1U << 30)
 #define IMX23_LRADC_CTRL0_ONCHIP_GROUNDREF  (1U << 26)
-#define IMX23_LRADC_CTRL0_TOUCH_DETECT_EN   (1U << 23)
-#define IMX23_LRADC_CTRL0_TOUCH_SCREEN_TYPE (1U << 22)  /* 1 = 4-wire */
-#define IMX23_LRADC_CTRL0_YNLRSW            (1U << 21)
-#define IMX23_LRADC_CTRL0_YPLLSW_MASK       (0x3U << 19)
-#define IMX23_LRADC_CTRL0_XNURSW_MASK       (0x3U << 17)
-#define IMX23_LRADC_CTRL0_XPULSW            (1U << 16)
+#define IMX23_LRADC_CTRL0_TOUCH_DETECT_EN   (1U << 20)
+#define IMX23_LRADC_CTRL0_YM                (1U << 19)
+#define IMX23_LRADC_CTRL0_XM                (1U << 18)
+#define IMX23_LRADC_CTRL0_YP                (1U << 17)
+#define IMX23_LRADC_CTRL0_XP                (1U << 16)
+#define IMX23_LRADC_CTRL0_TOUCH_MASK        (0x1FU << 16)
 #define IMX23_LRADC_CTRL0_SCHEDULE_MASK     0xFFU
 
-/* CTRL1 bits: LRADCx_IRQ status/enable at bit 16+x, TOUCH_DETECT_IRQ bit 8. */
-#define IMX23_LRADC_CTRL1_LRADC_IRQ(ch)     (1U << (16U + (ch)))
+/* CTRL1 status bits. */
+#define IMX23_LRADC_CTRL1_LRADC_IRQ(ch)     (1U << (ch))
 #define IMX23_LRADC_CTRL1_TOUCH_IRQ         (1U << 8)
 
 /* STATUS bits. */
-#define IMX23_LRADC_STATUS_TOUCH_PANEL      (1U << 24)
 #define IMX23_LRADC_STATUS_TOUCH_DETECT_RAW (1U << 0)
 
 /* CHn fields. */
 #define IMX23_LRADC_CH_VALUE_MASK           0x3FFFFU    /* 18-bit result       */
 
-/* DELAYn fields. */
-#define IMX23_LRADC_DELAY_KICK              (1U << 20)
-#define IMX23_LRADC_DELAY_TRIGGER(ch)       (1U << (24U + (ch)))
-
 /* CTRL4: LRADCnSELECT at bits 4*n (source pad 0..15 for logical channel n). */
 #define IMX23_LRADC_CTRL4_SELECT(n, pad)    ((uint32_t)(pad) << (4U * (n)))
+#define IMX23_LRADC_CTRL4_SELECT_MASK(n)    (0xFU << (4U * (n)))
+
+#define IMX23_LRADC_TOUCH_RELEASED          1
 
 /*===========================================================================*/
 /* Module data structures and types.                                         */
@@ -95,6 +88,7 @@ typedef struct {
   uint8_t y_sense;      /**< LRADC pad sensing the Y plate (X read)        */
   uint16_t raw_min;     /**< raw value at screen origin (calibration)      */
   uint16_t raw_max;     /**< raw value at far edge (calibration)           */
+  bool invert_y;        /**< Y plate voltage decreases down the display    */
 } imx23_lradc_ts_t;
 
 /*===========================================================================*/
@@ -105,7 +99,7 @@ typedef struct {
 extern "C" {
 #endif
   void     imx23_lradc_init(void);
-  uint32_t imx23_lradc_read(uint8_t pad, sysinterval_t timeout);
+  msg_t    imx23_lradc_read(uint8_t pad, sysinterval_t timeout, uint32_t *value);
   bool     imx23_lradc_touch_detect(void);
   int      imx23_lradc_touch_read(const imx23_lradc_ts_t *ts,
                                   uint16_t *x_raw, uint16_t *y_raw);

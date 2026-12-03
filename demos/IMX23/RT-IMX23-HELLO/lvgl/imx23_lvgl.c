@@ -37,8 +37,6 @@
 
 #define LVGL_POLL_MS        5U      /* lv_timer_handler() period           */
 
-void boot_trace_mark(uint32_t c);
-
 /*===========================================================================*/
 /* Module local functions.                                                   */
 /*===========================================================================*/
@@ -58,6 +56,7 @@ static void lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area,
   int32_t y = area->y1;
   uint32_t w = (uint32_t)(area->x2 - area->x1 + 1);
   uint32_t h = (uint32_t)(area->y2 - area->y1 + 1);
+  systime_t started = chVTGetSystemTimeX();
 
   if (lp->use_pxp) {
     /* Hardware path: PXP mem2mem RGB565 -> XRGB8888 (RGB888) at offset. */
@@ -93,26 +92,56 @@ static void lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area,
     }
   }
 
+  lp->flush_ticks += chVTTimeElapsedSinceX(started);
   lp->flushes++;
+  if (lv_display_flush_is_last(disp)) {
+    lp->rendered_frames++;
+  }
   lv_display_flush_ready(disp);
 }
 
-/* Touch (LRADC 4-wire) pointer input read callback, runs on the LVGL
-   handler thread. Maps raw 18-bit ADC values to screen coordinates. */
+/* Touch callback runs on the LVGL handler thread. */
 static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
   imx23_lvgl_t *lp = (imx23_lvgl_t *)lv_indev_get_user_data(indev);
   uint16_t xr, yr;
   int32_t v;
+  systime_t started = chVTGetSystemTimeX();
+  int result = imx23_lradc_touch_read(&lp->ts, &xr, &yr);
+  bool pressed = result == MSG_OK && lp->ts.raw_max > lp->ts.raw_min;
 
-  if (imx23_lradc_touch_read(&lp->ts, &xr, &yr) != 0) {
+  lp->touch_ticks += chVTTimeElapsedSinceX(started);
+  if (pressed) {
+    lp->touch_pressed++;
+  }
+  else {
+    lp->touch_released++;
+  }
+  if (pressed != lp->touch_was_pressed) {
+    lp->touch_transitions++;
+    lp->touch_was_pressed = pressed;
+  }
+
+  if (!pressed) {
+    if ((result != MSG_OK && result != IMX23_LRADC_TOUCH_RELEASED) ||
+        (lp->ts.raw_max <= lp->ts.raw_min)) {
+      lp->touch_errors++;
+    }
     data->state = LV_INDEV_STATE_RELEASED;
     return;
   }
   data->state = LV_INDEV_STATE_PRESSED;
   v = (int32_t)xr - lp->ts.raw_min;
+  if (v < 0) v = 0;
+  if (v > (int32_t)(lp->ts.raw_max - lp->ts.raw_min))
+    v = (int32_t)(lp->ts.raw_max - lp->ts.raw_min);
   data->point.x = (lv_coord_t)((v * (int32_t)(lp->hor_res - 1U)) /
                                (int32_t)(lp->ts.raw_max - lp->ts.raw_min));
   v = (int32_t)yr - lp->ts.raw_min;
+  if (v < 0) v = 0;
+  if (v > (int32_t)(lp->ts.raw_max - lp->ts.raw_min))
+    v = (int32_t)(lp->ts.raw_max - lp->ts.raw_min);
+  if (lp->ts.invert_y)
+    v = (int32_t)(lp->ts.raw_max - lp->ts.raw_min) - v;
   data->point.y = (lv_coord_t)((v * (int32_t)(lp->ver_res - 1U)) /
                                (int32_t)(lp->ts.raw_max - lp->ts.raw_min));
 }
@@ -120,20 +149,19 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
 /* LVGL handler thread. */
 static THD_FUNCTION(imx23_lvgl_thread, arg) {
   imx23_lvgl_t *lp = (imx23_lvgl_t *)arg;
-  bool traced = false;
 
   chRegSetThreadName("lvgl");
-  (void)lp;
   while (true) {
-    if (!traced) boot_trace_mark('R');
+    systime_t started = chVTGetSystemTimeX();
+    sysinterval_t elapsed;
+
     lv_timer_handler();
-    if (!traced) boot_trace_mark('r');
-    if (!traced) boot_trace_mark('W');
-    chThdSleepMilliseconds(LVGL_POLL_MS);
-    if (!traced) {
-      boot_trace_mark('w');
-      traced = true;
+    elapsed = chVTTimeElapsedSinceX(started);
+    lp->handler_ticks += elapsed;
+    if (elapsed > lp->handler_max_ticks) {
+      lp->handler_max_ticks = elapsed;
     }
+    chThdSleepMilliseconds(LVGL_POLL_MS);
   }
 }
 
@@ -188,6 +216,7 @@ void imx23_lvgl_add_touch(imx23_lvgl_t *lp, const imx23_lradc_ts_t *ts) {
   lv_indev_set_read_cb(lp->indev, touch_read_cb);
   lv_indev_set_user_data(lp->indev, lp);
   lv_indev_set_display(lp->indev, lp->disp);
+  lv_timer_set_period(lv_indev_get_read_timer(lp->indev), 10U);
 }
 
 /** @} */

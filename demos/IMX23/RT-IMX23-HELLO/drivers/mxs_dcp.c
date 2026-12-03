@@ -15,7 +15,7 @@
 */
 
 /**
- * @file    devices_lib/crypto/mxs_dcp.c
+ * @file    RT-IMX23-HELLO/drivers/mxs_dcp.c
  * @brief   MXS-family DCP (Data Co-Path) hardware crypto engine driver.
  *
  * @details Register model follows Linux drivers/crypto/mxs-dcp.c. The DCP has

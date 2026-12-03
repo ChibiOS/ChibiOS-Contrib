@@ -32,43 +32,37 @@
 
 #define IMX23_REG32(addr)   (*(volatile uint32_t *)(addr))
 
-/* Conversion scheduling: logical channel 0 via DELAY0. */
-#define TS_DELAY_US         100U        /* DELAY0 delay field (us-ish)      */
+static MUTEX_DECL(lradc_mutex);
 
 /*===========================================================================*/
 /* Module local functions.                                                   */
 /*===========================================================================*/
 
-/* Run one conversion of logical channel 0 (source selected in CTRL4)
-   and return the 18-bit result. */
-static uint32_t lradc_convert(uint8_t pad, sysinterval_t timeout) {
-  uint32_t v;
+/* Caller holds lradc_mutex. */
+static msg_t lradc_convert(uint8_t pad, sysinterval_t timeout, uint32_t *value) {
   systime_t t0 = chVTGetSystemTimeX();
 
-  /* Route the requested pad to logical channel 0. */
-  IMX23_REG32(IMX23_LRADC_CTRL4) = IMX23_LRADC_CTRL4_SELECT(0U, pad);
-  /* Clear any pending channel-0 IRQ, schedule channel 0, kick DELAY0. */
-  IMX23_REG32(IMX23_LRADC_CTRL1) = IMX23_LRADC_CTRL1_LRADC_IRQ(0U);
-  IMX23_REG32(IMX23_LRADC_CTRL0) = (IMX23_REG32(IMX23_LRADC_CTRL0) &
-                                     ~IMX23_LRADC_CTRL0_SCHEDULE_MASK) |
-                                    0x1U;
-  IMX23_REG32(IMX23_LRADC_DELAY(0U)) = TS_DELAY_US |
-                                        IMX23_LRADC_DELAY_TRIGGER(0U) |
-                                        IMX23_LRADC_DELAY_KICK;
-  /* Poll the channel-0 conversion-done IRQ flag. */
-  do {
-    if ((IMX23_REG32(IMX23_LRADC_CTRL1) & IMX23_LRADC_CTRL1_LRADC_IRQ(0U)) != 0U) {
-      break;
-    }
-    if (chVTTimeElapsedSinceX(t0) > timeout) {
-      return 0U;
-    }
-    chThdSleepMicroseconds(50U);
-  } while (true);
+  IMX23_REG_CLR(IMX23_LRADC_CTRL0, 1U);
+  IMX23_REG_CLR(IMX23_LRADC_CTRL2, 1U << 24);
+  IMX23_REG_CLR(IMX23_LRADC_CTRL4, IMX23_LRADC_CTRL4_SELECT_MASK(0U));
+  IMX23_REG_SET(IMX23_LRADC_CTRL4, IMX23_LRADC_CTRL4_SELECT(0U, pad));
+  IMX23_REG32(IMX23_LRADC_CH(0U)) = 0U;
+  IMX23_REG_CLR(IMX23_LRADC_CTRL1, IMX23_LRADC_CTRL1_LRADC_IRQ(0U));
+  IMX23_REG_SET(IMX23_LRADC_CTRL0, 1U);
 
-  v = IMX23_REG32(IMX23_LRADC_CH(0U)) & IMX23_LRADC_CH_VALUE_MASK;
-  IMX23_REG32(IMX23_LRADC_CTRL1) = IMX23_LRADC_CTRL1_LRADC_IRQ(0U);  /* ack */
-  return v;
+  while ((IMX23_REG32(IMX23_LRADC_CTRL1) &
+          IMX23_LRADC_CTRL1_LRADC_IRQ(0U)) == 0U) {
+    if ((timeout != TIME_INFINITE) &&
+        (chVTTimeElapsedSinceX(t0) >= timeout)) {
+      IMX23_REG_CLR(IMX23_LRADC_CTRL0, 1U);
+      return MSG_TIMEOUT;
+    }
+    chThdSleepMilliseconds(1U);
+  }
+
+  *value = IMX23_REG32(IMX23_LRADC_CH(0U)) & IMX23_LRADC_CH_VALUE_MASK;
+  IMX23_REG_CLR(IMX23_LRADC_CTRL1, IMX23_LRADC_CTRL1_LRADC_IRQ(0U));
+  return MSG_OK;
 }
 
 /*===========================================================================*/
@@ -77,59 +71,82 @@ static uint32_t lradc_convert(uint8_t pad, sysinterval_t timeout) {
 
 void imx23_lradc_init(void) {
 
-  /* Release reset, ungate the clock. */
-  IMX23_REG32(IMX23_LRADC_CTRL0) = IMX23_LRADC_CTRL0_SFTRST |
-                                    IMX23_LRADC_CTRL0_CLKGATE;
-  IMX23_REG32(IMX23_LRADC_CTRL0) = 0U;
-  /* 4-wire touch screen type + touch detect enable. */
-  IMX23_REG32(IMX23_LRADC_CTRL0) = IMX23_LRADC_CTRL0_TOUCH_SCREEN_TYPE |
-                                   IMX23_LRADC_CTRL0_TOUCH_DETECT_EN;
-  /* Route logical channel 0 to pad 0 by default. */
-  IMX23_REG32(IMX23_LRADC_CTRL4) = IMX23_LRADC_CTRL4_SELECT(0U, 0U);
+  chMtxLock(&lradc_mutex);
+  IMX23_REG_CLR(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_SFTRST |
+                                   IMX23_LRADC_CTRL0_CLKGATE);
+  IMX23_REG_CLR(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_TOUCH_MASK);
+  IMX23_REG_SET(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_TOUCH_DETECT_EN);
+  chThdSleepMilliseconds(5U);
+  chMtxUnlock(&lradc_mutex);
 }
 
-uint32_t imx23_lradc_read(uint8_t pad, sysinterval_t timeout) {
+msg_t imx23_lradc_read(uint8_t pad, sysinterval_t timeout, uint32_t *value) {
+  msg_t result;
 
-  if (pad > 7U) {
-    return 0U;
+  if ((pad > 7U) || (value == NULL)) {
+    return MSG_RESET;
   }
-  return lradc_convert(pad, timeout);
+  chMtxLock(&lradc_mutex);
+  result = lradc_convert(pad, timeout, value);
+  chMtxUnlock(&lradc_mutex);
+  return result;
 }
 
 bool imx23_lradc_touch_detect(void) {
+  bool pressed;
 
-  return ((IMX23_REG32(IMX23_LRADC_STATUS) &
-           (IMX23_LRADC_STATUS_TOUCH_PANEL | IMX23_LRADC_STATUS_TOUCH_DETECT_RAW))
-          != 0U);
+  chMtxLock(&lradc_mutex);
+  pressed = (IMX23_REG32(IMX23_LRADC_STATUS) &
+             IMX23_LRADC_STATUS_TOUCH_DETECT_RAW) != 0U;
+  chMtxUnlock(&lradc_mutex);
+  return pressed;
 }
 
 int imx23_lradc_touch_read(const imx23_lradc_ts_t *ts, uint16_t *x_raw,
                            uint16_t *y_raw) {
-  uint32_t ctrl0_base, x, y;
+  uint32_t x, y;
+  msg_t result;
 
-  if (!imx23_lradc_touch_detect()) {
-    return -1;
+  if ((ts == NULL) || (x_raw == NULL) || (y_raw == NULL) ||
+      (ts->x_sense > 7U) || (ts->y_sense > 7U)) {
+    return MSG_RESET;
   }
-  ctrl0_base = IMX23_REG32(IMX23_LRADC_CTRL0) &
-                ~(IMX23_LRADC_CTRL0_XPULSW | IMX23_LRADC_CTRL0_XNURSW_MASK |
-                  IMX23_LRADC_CTRL0_YPLLSW_MASK | IMX23_LRADC_CTRL0_YNLRSW);
+  chMtxLock(&lradc_mutex);
+  if ((IMX23_REG32(IMX23_LRADC_STATUS) &
+       IMX23_LRADC_STATUS_TOUCH_DETECT_RAW) == 0U) {
+    chMtxUnlock(&lradc_mutex);
+    return IMX23_LRADC_TOUCH_RELEASED;
+  }
 
-  /* X coordinate: drive X+ high, X- low, sense on the Y plate pad. */
-  IMX23_REG32(IMX23_LRADC_CTRL0) = ctrl0_base | IMX23_LRADC_CTRL0_XPULSW |
-                                   (1U << 17);   /* XNURSW = pull down */
-  x = lradc_convert(ts->y_sense, TIME_MS2I(10));
+  IMX23_REG_CLR(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_TOUCH_MASK);
+  IMX23_REG_SET(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_XP |
+                                   IMX23_LRADC_CTRL0_XM);
+  chThdSleepMilliseconds(5U);
+  result = lradc_convert(ts->y_sense, TIME_MS2I(10), &x);
 
-  /* Y coordinate: drive Y+ high, Y- low, sense on the X plate pad. */
-  IMX23_REG32(IMX23_LRADC_CTRL0) = ctrl0_base | (1U << 19) |   /* YPLLSW  */
-                                   IMX23_LRADC_CTRL0_YNLRSW;
-  y = lradc_convert(ts->x_sense, TIME_MS2I(10));
+  if (result == MSG_OK) {
+    IMX23_REG_CLR(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_TOUCH_MASK);
+    IMX23_REG_SET(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_YP |
+                                     IMX23_LRADC_CTRL0_YM);
+    chThdSleepMilliseconds(5U);
+    result = lradc_convert(ts->x_sense, TIME_MS2I(10), &y);
+  }
 
-  /* Return the switches to the idle (detect) state. */
-  IMX23_REG32(IMX23_LRADC_CTRL0) = ctrl0_base;
-
-  *x_raw = (uint16_t)x;
-  *y_raw = (uint16_t)y;
-  return 0;
+  IMX23_REG_CLR(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_TOUCH_MASK);
+  IMX23_REG_SET(IMX23_LRADC_CTRL0, IMX23_LRADC_CTRL0_TOUCH_DETECT_EN);
+  chThdSleepMilliseconds(5U);
+  if (result == MSG_OK) {
+    if ((IMX23_REG32(IMX23_LRADC_STATUS) &
+         IMX23_LRADC_STATUS_TOUCH_DETECT_RAW) == 0U) {
+      result = IMX23_LRADC_TOUCH_RELEASED;
+    }
+    else {
+      *x_raw = (uint16_t)x;
+      *y_raw = (uint16_t)y;
+    }
+  }
+  chMtxUnlock(&lradc_mutex);
+  return result;
 }
 
 /** @} */

@@ -15,7 +15,7 @@
 */
 
 /**
- * @file    devices_lib/display/mxs_pxp.h
+ * @file    RT-IMX23-HELLO/drivers/mxs_pxp.h
  * @brief   MXS-family PXP (i.MX23/i.MX28) (pixel pipeline) mem2mem blit/CSC driver.
  *
  * @details Minimal port of the Linux imx23-pxp.c programming model:

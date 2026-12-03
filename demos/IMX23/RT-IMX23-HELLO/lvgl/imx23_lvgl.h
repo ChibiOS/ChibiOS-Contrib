@@ -46,7 +46,7 @@
 /*===========================================================================*/
 
 #if !defined(IMX23_LVGL_THREAD_STACK) || defined(__DOXYGEN__)
-#define IMX23_LVGL_THREAD_STACK     2048U
+#define IMX23_LVGL_THREAD_STACK     (512U * 1024U)
 #endif
 
 #if !defined(IMX23_LVGL_THREAD_PRIO) || defined(__DOXYGEN__)
@@ -67,6 +67,16 @@ typedef struct {
   uint32_t      ver_res;              /* active height in pixels         */
   bool          use_pxp;              /* flush via PXP, else CPU blit    */
   volatile uint32_t flushes;          /* completed flush callbacks       */
+  volatile uint32_t rendered_frames;
+  volatile uint32_t touch_errors;     /* failed touch conversions        */
+  volatile uint32_t touch_pressed;
+  volatile uint32_t touch_released;
+  volatile uint32_t touch_transitions;
+  bool          touch_was_pressed;
+  volatile uint32_t touch_ticks;
+  volatile uint32_t flush_ticks;
+  volatile uint32_t handler_ticks;
+  volatile uint32_t handler_max_ticks;
   THD_WORKING_AREA(thd_wa, IMX23_LVGL_THREAD_STACK);
   /* Optional touch (LRADC 4-wire) pointer input. */
   lv_indev_t   *indev;                /* NULL until imx23_lvgl_add_touch */

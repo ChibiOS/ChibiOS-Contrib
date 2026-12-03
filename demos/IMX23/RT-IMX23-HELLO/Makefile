@@ -25,7 +25,14 @@ PROJECT = ch
 # The board's board.h defines IMX23_RAM_SIZE, which sizes the memory map.
 #BOARD ?= IMX233_OLINUXINO_MINI
 BOARD ?= IMX23_EVK
-SHELL_ONLY ?= 0
+# TODO: re-enable the LCD/LVGL/touch build (SHELL_ONLY=0) once NAND bring-up
+# is done; it is off by default for now.
+SHELL_ONLY ?= 1
+ifeq ($(GDB_USB_EXECUTE),1)
+ifneq ($(GDB_USB_INSPECT),1)
+$(error GDB_USB_EXECUTE requires GDB_USB_INSPECT=1)
+endif
+endif
 
 # Imported source files and paths.
 CHIBIOS := ../../../../ChibiOS
@@ -60,15 +67,12 @@ include $(CHIBIOS)/os/various/shell/shell.mk
 ALLCSRC += $(CHIBIOS_CONTRIB)/os/various/devices_lib/ethernet/enc28j60_lld.c
 ALLINC += $(CHIBIOS_CONTRIB)/os/various/devices_lib/ethernet
 
-# MXS DCP hardware crypto (devices_lib/crypto) — used by dcp/sbtool cmds.
-include $(CHIBIOS_CONTRIB)/os/various/devices_lib/crypto/mxs_dcp.mk
-
-# MXS display pipeline: LCDIF framebuffer + PXP pixel converter
-# (devices_lib/display).
-include $(CHIBIOS_CONTRIB)/os/various/devices_lib/display/mxs_display.mk
-
-# MXS audioout DAC playback (devices_lib/audio).
-include $(CHIBIOS_CONTRIB)/os/various/devices_lib/audio/mxs_audio.mk
+# MXS on-chip peripherals used by this application.
+ALLCSRC += drivers/mxs_dcp.c \
+           drivers/mxs_lcdif.c \
+           drivers/mxs_pxp.c \
+           drivers/mxs_audioout.c
+ALLINC += drivers
 
 # Generic matrix keypad (devices_lib/keypad).
 include $(CHIBIOS_CONTRIB)/os/various/devices_lib/keypad/keypad.mk
@@ -92,34 +96,35 @@ include $(CHIBIOS)/os/various/newlib_bindings/newlib.mk
 include $(CHIBIOS_CONTRIB)/os/various/devices_lib/usb_net/usb_net.mk
 
 # lwIP (TCP/IP stack): TFTP server app + altcp_tls via mbedTLS (HTTPS),
-# SNTP client (ntp cmd). slipif.c comes with NETIFFILES; PPP (netif/ppp)
-# is appended below without the bundled polarssl copies (their md5.o/
-# sha1.o object names clash with mbedTLS's).
+# SNTP client (ntp cmd). slipif.c comes with NETIFFILES.
 USE_LWIP := yes
 LWSRC_EXTRAS = $(TFTPFILES) $(MBEDTLS_FILES) $(SNTPFILES)
 include $(CHIBIOS)/os/various/lwip_bindings/lwip.mk
-ALLCSRC += $(filter-out $(CHIBIOS)/ext/lwip/src/netif/ppp/polarssl/% \
-                        $(CHIBIOS)/ext/lwip/src/netif/ppp/mppe.c \
-                        $(CHIBIOS)/ext/lwip/src/netif/ppp/ecp.c,$(PPPFILES))
-
 # mbedTLS (TLS for the HTTPS server). Our mbedtls/*.h shims (in the project
 # dir, on the include path via -I.) cover the headers lwIP 2.1.2 expects
 # from mbedTLS 2.x but 3.x removed (certs.h, net.h, ssl_internal.h).
 include $(CHIBIOS_CONTRIB)/os/various/mbedtls_bindings/mbedtls.mk
 
-# Network services are demo-local (net/): telnetd (TCP/23), TFTP on
-# LittleFS, HTTPS firmware upload (stores into this demo's LittleFS),
-# sio_sio glue.
-ALLCSRC += net/telnetd.c \
-           net/tftpd_lfs.c \
-           net/httpsd.c \
-           net/sio_sio.c
+# Optional network services and the demo-local HTTPS firmware upload.
+ALLCSRC += $(CHIBIOS_CONTRIB)/os/various/cli/telnetd.c \
+           $(CHIBIOS_CONTRIB)/os/various/cli/tftpd_lfs.c \
+           $(CHIBIOS_CONTRIB)/os/various/cli/sio_sio.c \
+           net/httpsd.c
 ALLINC += net
 
 # CLI command collections (os/various/cli): cli helpers, devmem, plus the
 # lwIP net shell commands (ifconfig, ping, ...).
 include $(CHIBIOS_CONTRIB)/os/various/cli/cli.mk
-ALLCSRC += $(CHIBIOS_CONTRIB)/os/various/cli/net_shell.c
+ALLCSRC += $(CHIBIOS_CONTRIB)/os/various/cli/net_shell.c \
+           $(CHIBIOS_CONTRIB)/os/various/cli/syslog.c
+
+ifeq ($(BOARD),IMX23_EVK)
+ifeq ($(SHELL_ONLY),1)
+ALLCSRC += $(CHIBIOS)/ext/fatfs/source/ff.c \
+           $(CHIBIOS)/ext/fatfs/source/ffunicode.c
+ALLINC += $(CHIBIOS)/ext/fatfs/source
+endif
+endif
 
 # LVGL + i.MX23 LCDIF/PXP port layer (EVK has the 4.3" LCD; the LVGL port
 # layer itself is demo-local, see lvgl/).
@@ -135,13 +140,46 @@ endif
 # Define linker script file here.
 # IMX23.ld is preprocessed by the C preprocessor so that the board.h
 # #defines (IMX23_RAM_SIZE etc.) configure the memory regions.
+ifeq ($(GDB_USB_INSPECT),1)
+LDSCRIPT = $(BUILDDIR)/IMX23-gdb.ld
+else
 LDSCRIPT = $(BUILDDIR)/IMX23.ld
+endif
 
 # C sources that can be compiled in ARM or THUMB mode.
 CSRC = $(ALLCSRC) \
        main.c \
-       boot_trace.c \
+       encnet.c \
+       lwip_start.c \
+       ramfs.c \
+       fatfs_ramdisk.c \
+       settings.c \
+       $(CHIBIOS_CONTRIB)/os/various/ramdisk.c \
        mbedtls/mbedtls_platform.c
+
+ifeq ($(BOOT_TRACE),1)
+CSRC += boot_trace.c
+endif
+ifeq ($(GDB_EXCEPTION_TEST),1)
+CSRC += gdb_exception_test.c
+ALLINC += $(CHIBIOS_CONTRIB)/os/various/gdbserver
+ALLXASMSRC += gdb_exception_test_arm.S \
+               $(CHIBIOS_CONTRIB)/os/various/gdbserver/gdb_arm_exception.S
+endif
+ifeq ($(GDB_USB_INSPECT),1)
+ifeq ($(GDB_EXCEPTION_TEST),1)
+$(error GDB_USB_INSPECT and GDB_EXCEPTION_TEST cannot be combined)
+endif
+CSRC += gdb_usb_inspect.c \
+        $(CHIBIOS_CONTRIB)/os/various/gdbserver/gdb_arm.c \
+        $(CHIBIOS_CONTRIB)/os/various/gdbserver/gdb_rsp.c \
+        $(CHIBIOS_CONTRIB)/os/various/gdbserver/gdb_target.c \
+        $(CHIBIOS_CONTRIB)/os/various/gdbserver/gdb_session.c
+ALLINC += $(CHIBIOS_CONTRIB)/os/various/gdbserver
+ALLXASMSRC += gdb_usb_inspect_arm.S \
+               $(CHIBIOS_CONTRIB)/os/various/gdbserver/gdb_arm_exception.S
+endif
+ALLINC += $(CHIBIOS_CONTRIB)/os/various
 
 # C++ sources.
 CPPSRC = $(ALLCPPSRC)
@@ -199,7 +237,11 @@ USE_OPT = -O2 -ggdb -fomit-frame-pointer -falign-functions=16 -mfloat-abi=soft \
 USE_COPT =
 USE_CPPOPT = -fno-rtti
 USE_LINK_GC = yes
+ifeq ($(BOOT_TRACE),1)
 USE_LDOPT = --wrap=__early_init,--wrap=main,--wrap=halInit,--wrap=imx23_dma_init,--wrap=st_lld_init,--wrap=chSysInit,--wrap=sioStart,--wrap=imx23_lvgl_init,--wrap=lv_init,--wrap=mxs_pxp_init,--wrap=mxs_lcdif_init,--wrap=imx23_lvgl_start,--wrap=mxs_pxp_run
+else
+USE_LDOPT =
+endif
 USE_LTO = no
 USE_THUMB = no
 USE_VERBOSE_COMPILE = no
@@ -212,6 +254,12 @@ USE_IRQ_STACKSIZE = 0x400
 USE_FIQ_STACKSIZE = 0x100
 USE_ABT_STACKSIZE = 0x100
 USE_UND_STACKSIZE = 0x100
+ifeq ($(GDB_EXCEPTION_TEST),1)
+USE_UND_STACKSIZE = 0x2000
+endif
+ifeq ($(GDB_USB_INSPECT),1)
+USE_UND_STACKSIZE = 0x2000
+endif
 USE_SVC_STACKSIZE = 0x100
 
 # ARM-specific options here.
@@ -221,8 +269,21 @@ CWARN = -Wall -Wextra -Wundef -Wstrict-prototypes
 CPPWARN = -Wall -Wextra -Wundef
 # mbedTLS config: force-include cfg/mbedtls_config.h in every TU; its
 # MBEDTLS_CONFIG_H guard then suppresses mbedtls's default config.
-UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DLFS_THREADSAFE=0 -DLFS_NO_DEBUG=1 -DLFS_NO_WARN=1 -DLFS_CONFIG=nand_lfs_config.h -DUSE_TLSF_HEAP=1 -include $(CURDIR)/cfg/mbedtls_config.h
+UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DLFS_NO_DEBUG=1 -DLFS_NO_WARN=1 -DLFS_CONFIG=nand_lfs_config.h -DUSE_TLSF_HEAP=1 -include $(CURDIR)/cfg/mbedtls_config.h
 UDEFS += -DIMX23_HELLO_SHELL_ONLY=$(SHELL_ONLY)
+UDEFS += -DSHELL_USE_HISTORY=TRUE -DSHELL_USE_ESC_SEQ=TRUE -DSHELL_MAX_ARGUMENTS=6 -DSHELL_USE_COMPLETION=TRUE
+ifeq ($(BOOT_TRACE),1)
+UDEFS += -DIMX23_BOOT_TRACE=1
+endif
+ifeq ($(GDB_EXCEPTION_TEST),1)
+UDEFS += -DGDB_EXCEPTION_TEST=1
+endif
+ifeq ($(GDB_USB_INSPECT),1)
+UDEFS += -DGDB_USB_INSPECT=1
+endif
+ifeq ($(GDB_USB_EXECUTE),1)
+UDEFS += -DGDB_USB_EXECUTE=1
+endif
 UADEFS =
 UINCDIR = mbedtls
 ULIBDIR =
@@ -243,7 +304,13 @@ else
 endif
 endif
 
+DEPDIR = $(BUILDDIR)/.dep
+
 include $(RULESPATH)/rules.mk
+
+ifeq ($(GDB_USB_INSPECT),1)
+$(BUILDDIR)/$(PROJECT).elf: gdb_usb_protected.ld
+endif
 
 ##############################################################################
 # Linker script preprocessing: board.h #defines -> memory layout.
@@ -253,12 +320,17 @@ include $(RULESPATH)/rules.mk
 
 IMX23_DEV_DIR = $(CHIBIOS)/os/common/startup/ARM/devices/IMX23
 
-$(BUILDDIR)/IMX23.ld: $(STARTUPLD)/IMX23.ld $(BOARDINC)/board.h
+$(LDSCRIPT): $(STARTUPLD)/IMX23.ld $(BOARDINC)/board.h
 	@echo "Preprocessing linker script for board $(BOARD)"
 	@mkdir -p $(BUILDDIR)
 	$(TRGT)gcc -E -P -x c -D__IMX23_LDSCRIPT__ \
 	  -I$(BOARDINC) -I$(IMX23_DEV_DIR) \
 	  $(STARTUPLD)/IMX23.ld -o $@
+ifeq ($(GDB_USB_INSPECT),1)
+	@test "$$(grep -c '^INCLUDE rules.ld$$' $@)" -eq 1 || \
+	  { echo "Expected exactly one rules.ld inclusion in $@" >&2; exit 1; }
+	sed -i 's|^INCLUDE rules.ld$$|INCLUDE $(CURDIR)/gdb_usb_protected.ld\nINCLUDE rules.ld|' $@
+endif
 
 ##############################################################################
 # Custom rules

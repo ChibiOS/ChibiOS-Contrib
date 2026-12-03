@@ -15,7 +15,7 @@
 */
 
 /**
- * @file    IMX23/IMX23xx/mxs_audioout.c
+ * @file    RT-IMX23-HELLO/drivers/mxs_audioout.c
  * @brief   i.MX23 mxs-builtin audio DAC playback (ported from Linux
  *          sound/soc/mxs + sound/soc/codecs/mxs-builtin-codec.c).
  *

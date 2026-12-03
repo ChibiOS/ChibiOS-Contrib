@@ -15,7 +15,7 @@
 */
 
 /**
- * @file    devices_lib/display/mxs_pxp.c
+ * @file    RT-IMX23-HELLO/drivers/mxs_pxp.c
  * @brief   MXS-family PXP (i.MX23/i.MX28) mem2mem blit/CSC driver (ported from Linux
  *          drivers/media/platform/nxp/imx23-pxp.c).
  *

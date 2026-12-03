@@ -15,7 +15,7 @@
 */
 
 /**
- * @file    devices_lib/display/mxs_lcdif.c
+ * @file    RT-IMX23-HELLO/drivers/mxs_lcdif.c
  * @brief   MXS-family LCDIF (i.MX23/i.MX28) driver (ported from U-Boot mxsfb.c / Linux
  *          drivers/gpu/drm/mxsfb for the i.MX23 register layout).
  *
@@ -209,7 +209,7 @@ void mxs_lcdif_init(const mxs_lcdif_timing_t *t, void *fb) {
   lcd->CTRL1_SET = MXS_LCDIF_CTRL1_FIFO_CLEAR;
 
   /* Sync signals ON. */
-  lcd->VDCTRL4_SET = MXS_LCDIF_VDCTRL4_SYNC_SIGNALS_ON;
+  lcd->VDCTRL4 |= MXS_LCDIF_VDCTRL4_SYNC_SIGNALS_ON;
 
   /* FIFO clear release, then RUN. */
   lcd->CTRL1_CLR = MXS_LCDIF_CTRL1_FIFO_CLEAR;
