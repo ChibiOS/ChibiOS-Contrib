@@ -95,25 +95,19 @@ include $(CHIBIOS)/os/various/newlib_bindings/newlib.mk
 # USB RNDIS gadget (devices_lib/usb_net) for USB networking.
 include $(CHIBIOS_CONTRIB)/os/various/devices_lib/usb_net/usb_net.mk
 
-# lwIP (TCP/IP stack): TFTP server app + altcp_tls via mbedTLS (HTTPS),
-# SNTP client (ntp cmd). Use the demo-local mbedTLS 3.x compatible adapter.
+# lwIP (TCP/IP stack): TFTP server and SNTP client.
 USE_LWIP := yes
-LWSRC_EXTRAS = $(TFTPFILES) \
-               $(filter-out $(LWIPDIR)/apps/altcp_tls/altcp_tls_mbedtls.c,$(MBEDTLS_FILES)) \
-               $(SNTPFILES) net/altcp_tls_mbedtls_compat.c
+LWSRC_EXTRAS = $(TFTPFILES) $(SNTPFILES)
 include $(CHIBIOS)/os/various/lwip_bindings/lwip.mk
-ALLINC += $(LWIPDIR)/apps/altcp_tls
-# mbedTLS (TLS for the HTTPS server). Our mbedtls/*.h shims (in the project
-# dir, on the include path via -I.) cover the headers lwIP 2.1.2 expects
-# from mbedTLS 2.x but 3.x removed (certs.h, net.h, ssl_internal.h).
-include $(CHIBIOS_CONTRIB)/os/various/mbedtls_bindings/mbedtls.mk
+# mbedTLS SHA-256 for the RAM filesystem hash command.
+MBEDTLS = $(CHIBIOS_CONTRIB)/ext/mbedtls-mbedtls-3.5.0
+ALLCSRC += $(MBEDTLS)/library/sha256.c $(MBEDTLS)/library/platform_util.c
+ALLINC += $(MBEDTLS)/include
 
-# Optional network services and the demo-local HTTPS firmware upload.
+# Optional network services.
 ALLCSRC += $(CHIBIOS_CONTRIB)/os/various/cli/telnetd.c \
            $(CHIBIOS_CONTRIB)/os/various/cli/tftpd_lfs.c \
-           $(CHIBIOS_CONTRIB)/os/various/cli/sio_sio.c \
-           net/httpsd.c
-ALLINC += net
+           $(CHIBIOS_CONTRIB)/os/various/cli/sio_sio.c
 
 # CLI command collections (os/various/cli): cli helpers, devmem, plus the
 # lwIP net shell commands (ifconfig, ping, ...).
@@ -157,8 +151,7 @@ CSRC = $(ALLCSRC) \
        ramfs.c \
        fatfs_ramdisk.c \
        settings.c \
-       $(CHIBIOS_CONTRIB)/os/various/ramdisk.c \
-       mbedtls/mbedtls_platform.c
+       $(CHIBIOS_CONTRIB)/os/various/ramdisk.c
 
 ifeq ($(BOOT_TRACE),1)
 CSRC += boot_trace.c
@@ -270,9 +263,8 @@ AOPT =
 TOPT = -marm -DTHUMB
 CWARN = -Wall -Wextra -Wundef -Wstrict-prototypes
 CPPWARN = -Wall -Wextra -Wundef
-# mbedTLS config: force-include cfg/mbedtls_config.h in every TU; its
-# MBEDTLS_CONFIG_H guard then suppresses mbedtls's default config.
-UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DLFS_NO_DEBUG=1 -DLFS_NO_WARN=1 -DLFS_CONFIG=nand_lfs_config.h -DUSE_TLSF_HEAP=1 -include $(CURDIR)/cfg/mbedtls_config.h
+# mbedTLS config for the RAM filesystem SHA-256 command.
+UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DLFS_NO_DEBUG=1 -DLFS_NO_WARN=1 -DLFS_CONFIG=nand_lfs_config.h -DUSE_TLSF_HEAP=1 -DMBEDTLS_CONFIG_FILE=\"cfg/mbedtls_config.h\"
 UDEFS += -DIMX23_HELLO_SHELL_ONLY=$(SHELL_ONLY)
 UDEFS += -DSHELL_USE_HISTORY=TRUE -DSHELL_USE_ESC_SEQ=TRUE -DSHELL_MAX_ARGUMENTS=6 -DSHELL_USE_COMPLETION=TRUE
 ifeq ($(BOOT_TRACE),1)
@@ -288,7 +280,7 @@ ifeq ($(GDB_USB_EXECUTE),1)
 UDEFS += -DGDB_USB_EXECUTE=1
 endif
 UADEFS =
-UINCDIR = mbedtls
+UINCDIR =
 ULIBDIR =
 ULIBS =
 

@@ -51,10 +51,7 @@ OCRAM (32KB at 0x0) is a second linker region (`ram1`) for vectors/stacks.
 ## Build
 
 Extract the supplied `ChibiOS/ext/lwip-2.1.2.7z` archive into `ChibiOS/ext/`
-before building. The demo uses its local
-`RT-IMX23-HELLO/net/altcp_tls_mbedtls_compat.c` in place of lwIP 2.1.2's
-TLS adapter for mbedTLS 3.x compatibility; no patch to the extracted lwIP
-tree is needed. Keep this adapter in sync when upgrading lwIP.
+before building.
 
 ```sh
 export PATH=/opt/arm-gnu-toolchain-12.3.rel1-x86_64-arm-none-eabi/bin:$PATH
@@ -334,8 +331,8 @@ with slot 0 empty. The full demo does not mount NAND automatically, and its
 `nand bootwrite <file> [slot]` and `nand bootslot` commands are available
 only in the shell (`bootwrite` reads a file staged in the RAM filesystem with
 `tftp get`). The ROM layout uses search exponent 1 (2-block search areas, one
-block per stride), followed by two 32 MiB bootstream slots from block 12. The NAND-backed
-TFTP and HTTPS services therefore do not start automatically either.
+block per stride), followed by two 32 MiB bootstream slots from block 12. The
+NAND-backed TFTP service therefore does not start automatically either.
 In the shell-only EVK build, `nandprobe` initializes the controller and
 reports the ID and decoded geometry without scanning. `nandprobe scan`
 also scans the factory markers and reads the first two OOB areas and page 0

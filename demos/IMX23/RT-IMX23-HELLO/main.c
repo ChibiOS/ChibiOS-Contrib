@@ -47,7 +47,6 @@
 #include "lwip_start.h"
 #include "telnetd.h"
 #include "tftpd_lfs.h"
-#include "httpsd.h"
 #include "net_shell.h"
 #include "sio_sio.h"
 #include "lwip/ip4_addr.h"
@@ -1323,7 +1322,7 @@ static void cmd_lfs(BaseSequentialStream *chp, int argc, char *argv[]) {
  * NAND flash; the BootROM/DCP on this device decrypts it with the same
  * unique key.
  *
- * Defaults: in = update.bin (as uploaded via HTTPS/TFTP), out =
+ * Defaults: in = update.bin, out =
  * update_enc.bin.
  */
 static void cmd_sbtool(BaseSequentialStream *chp, int argc, char *argv[]) {

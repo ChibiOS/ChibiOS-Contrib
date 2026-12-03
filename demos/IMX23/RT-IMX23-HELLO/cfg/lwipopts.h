@@ -60,8 +60,6 @@
 #define mem_clib_free(p)                tlsfHeapFree(p)
 #define mem_clib_calloc(c, s)           tlsfHeapCalloc((c), (s))
 #define MEM_ALIGNMENT                   4
-/* With MEM_LIBC_MALLOC the heap is TLSF; MEM_SIZE is still used by
-   altcp_tls_mbedtls_mem.c as the max single mbedTLS allocation. */
 #define MEM_SIZE                        (128 * 1024)
 #define MEM_STATS                       0
 #define MEMP_MEM_MALLOC                 0
@@ -149,11 +147,6 @@
 /*--------------------------------------------------------------------------*/
 /* Apps.                                                                    */
 /*--------------------------------------------------------------------------*/
-/* altcp + TLS (our own HTTPS server, net/httpsd) via mbedtls. */
-#define LWIP_ALTCP                      1
-#define LWIP_ALTCP_TLS                  1
-#define LWIP_ALTCP_TLS_MBEDTLS          1
-
 /* SNTP client (apps/sntp, "ntp" shell command in cli/net_shell). */
 #define SNTP_SERVER_DNS                 1
 #define SNTP_MAX_SERVERS                2
