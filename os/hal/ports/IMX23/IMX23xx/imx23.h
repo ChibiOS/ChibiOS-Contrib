@@ -242,6 +242,7 @@ typedef uint32_t imx23_iomux_t;
 #define IMX23_CLKCTRL_GPMI        (IMX23_CLKCTRL_BASE + 0x80U)
 #define IMX23_CLKCTRL_GPMI_CLKGATE          (1U << 31)
 #define IMX23_CLKCTRL_GPMI_BUSY             (1U << 29)
+#define IMX23_CLKCTRL_GPMI_DIV_FRAC_EN      (1U << 10)
 #define IMX23_CLKCTRL_GPMI_DIV_MASK         0x3FFU
 
 /* PLL0 runs at a fixed 480MHz from the 24MHz XTAL on i.MX23. */
@@ -635,10 +636,10 @@ extern const uint8_t imx23_pwm_cdiv_shift[8];
 #define IMX23_DMA_CH_AUDIO_DAC              1U
 
 /* APBH DMA channels bound to the GPMI NAND chip selects. */
-#define IMX23_DMA_CH_GPMI0                  0U
-#define IMX23_DMA_CH_GPMI1                  1U
-#define IMX23_DMA_CH_GPMI2                  2U
-#define IMX23_DMA_CH_GPMI3                  3U
+#define IMX23_DMA_CH_GPMI0                  4U
+#define IMX23_DMA_CH_GPMI1                  5U
+#define IMX23_DMA_CH_GPMI2                  6U
+#define IMX23_DMA_CH_GPMI3                  7U
 
 /*===========================================================================*/
 /* GPMI NAND controller (0x8000C000).                                        */
@@ -758,6 +759,7 @@ extern const uint8_t imx23_pwm_cdiv_shift[8];
 #define IMX23_USBSTS_UEI        (1U << 1)
 #define IMX23_USBSTS_PCI        (1U << 2)
 #define IMX23_USBSTS_URI        (1U << 6)
+#define IMX23_USBSTS_SRI        (1U << 7)
 #define IMX23_USBSTS_SLI        (1U << 8)
 
 /* HW_USBC_USBMODE values. */
@@ -767,9 +769,11 @@ extern const uint8_t imx23_pwm_cdiv_shift[8];
 /* HW_USBC_ENDPTCTRLn bits. */
 #define IMX23_ENDPTCTRL_TXE     (1U << 23)
 #define IMX23_ENDPTCTRL_TXR     (1U << 22)
+#define IMX23_ENDPTCTRL_TXS     (1U << 16)
 #define IMX23_ENDPTCTRL_TXT(t)  (((t) & 0x3U) << 18)
 #define IMX23_ENDPTCTRL_RXE     (1U << 7)
 #define IMX23_ENDPTCTRL_RXR     (1U << 6)
+#define IMX23_ENDPTCTRL_RXS     (1U << 0)
 #define IMX23_ENDPTCTRL_RXT(t)  (((t) & 0x3U) << 2)
 
 /* Endpoint prime/flush/complete: RX bit = ep, TX bit = ep+16. */

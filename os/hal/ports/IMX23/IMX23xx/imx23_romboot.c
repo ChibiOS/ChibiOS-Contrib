@@ -179,7 +179,13 @@ static int write_bcb_pages(imx23_romboot_t *rb, uint32_t first_block,
       if (blk >= g->blocks) {
         return IMX23_NAND_ERR_PARAM;
       }
-      (void)erase_block(np, blk);
+      if (imx23_nand_is_bad(np, blk)) {
+        continue;
+      }
+      rc = erase_block(np, blk);
+      if (rc != IMX23_NAND_OK) {
+        return rc;
+      }
       if (raw) {
         rc = imx23_nand_write_page_raw(np, blk * ppb, rb->page_buf,
                                        &rb->page_buf[g->page_size]);
@@ -295,7 +301,8 @@ static uint32_t build_dbbt(romboot_bcb_t *dbbt, romboot_bbtn_t *bbtn,
 /* Write the bootstream image page by page starting at the bootstream
    block, erasing each block on entry and skipping bad blocks. */
 static int write_bootstream(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
-                            void *ctx, uint32_t sb_len, uint32_t start_block) {
+                            void *ctx, uint32_t sb_len, uint32_t start_block,
+                            uint32_t end_block) {
   IMX23NANDDriver *np = rb->np;
   const imx23_nand_geo_t *g = imx23_nand_geo(np);
   uint32_t ppb = g->pages_per_block;
@@ -303,23 +310,33 @@ static int write_bootstream(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
   uint32_t blk = start_block;
   uint32_t page_in_blk = 0U;
   uint32_t off = 0U;
+  uint32_t block_off = 0U;
   int rc;
 
   while (off < sb_len) {
     uint32_t chunk = sb_len - off;
 
+    if (blk >= end_block || blk >= g->blocks) {
+      return IMX23_NAND_ERR_PARAM;      /* slot exhausted */
+    }
     if (imx23_nand_is_bad(np, blk)) {
       blk++;
       page_in_blk = 0U;
       continue;
     }
     if (page_in_blk == 0U) {
+      block_off = off;
       rc = erase_block(np, blk);
-      if (rc != IMX23_NAND_OK) {
-        blk++;          /* treat as bad */
-        imx23_nand_mark_bad(np, blk - 1U);
-        page_in_blk = 0U;
+      if (rc == IMX23_NAND_ERR_ERASE) {
+        rc = imx23_nand_mark_bad(np, blk);
+        if (rc != IMX23_NAND_OK) {
+          return rc;
+        }
+        blk++;
         continue;
+      }
+      if (rc != IMX23_NAND_OK) {
+        return rc;
       }
     }
     if (chunk > page_size) {
@@ -332,11 +349,18 @@ static int write_bootstream(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
     }
     rc = imx23_nand_write_page(np, blk * ppb + page_in_blk, rb->page_buf,
                                NULL);
-    if (rc != IMX23_NAND_OK) {
-      imx23_nand_mark_bad(np, blk);
+    if (rc == IMX23_NAND_ERR_PROG) {
+      rc = imx23_nand_mark_bad(np, blk);
+      if (rc != IMX23_NAND_OK) {
+        return rc;
+      }
       blk++;
       page_in_blk = 0U;
-      continue;         /* retry the same chunk on the next block */
+      off = block_off;
+      continue;
+    }
+    if (rc != IMX23_NAND_OK) {
+      return rc;
     }
     off += chunk;
     page_in_blk++;
@@ -361,7 +385,7 @@ void imx23_romboot_init(imx23_romboot_t *rb, IMX23NANDDriver *np) {
 uint32_t imx23_romboot_bootstream_block(const imx23_nand_geo_t *g,
                                         uint32_t slot) {
 
-  /* 6 search areas (24 blocks) hold NCB/LDLB/DBBT, then the bootstream
+  /* 6 search areas hold NCB/LDLB/DBBT, then the bootstream
      slots follow. */
   return 6U * IMX23_ROMBOOT_STRIDES_PER_AREA +
          slot * IMX23_ROMBOOT_SLOT_BLOCKS;
@@ -401,7 +425,18 @@ int imx23_romboot_write_sb(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
   area_strides = IMX23_ROMBOOT_STRIDES_PER_AREA;
   boot_blk    = imx23_romboot_bootstream_block(g, slot);
 
-  /* 1) NCB: Hamming-encoded, raw page at block 0..7, page 0. */
+  if (sb_len > IMX23_ROMBOOT_SLOT_BLOCKS * g->block_size) {
+    return IMX23_NAND_ERR_PARAM;
+  }
+
+  /* 0) Bootstream first: it may mark blocks bad, which the DBBT must list. */
+  rc = write_bootstream(rb, rd, ctx, sb_len, boot_blk,
+                        boot_blk + IMX23_ROMBOOT_SLOT_BLOCKS);
+  if (rc != IMX23_NAND_OK) {
+    return rc;
+  }
+
+  /* 1) NCB: Hamming-encoded raw page at the first two search areas. */
   build_ncb(&bcb, g);
   memset(rb->page_buf, 0, g->page_size + g->oob_size);
   hc_encode_13_8(&bcb, rb->page_buf);
@@ -410,7 +445,7 @@ int imx23_romboot_write_sb(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
     return rc;
   }
 
-  /* 2) LDLB: BCH page at blocks 8..15, page 0. */
+  /* 2) LDLB: BCH page at the third and fourth search areas. */
   build_ldlb(&bcb, g, boot_blk * g->block_size, sb_sectors);
   memset(rb->page_buf, 0, g->page_size + g->oob_size);
   memcpy(rb->page_buf, &bcb, sizeof(bcb));
@@ -419,7 +454,7 @@ int imx23_romboot_write_sb(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
     return rc;
   }
 
-  /* 3) DBBT header at blocks 16..23 page 0 (+ bad block list on page 1). */
+  /* 3) DBBT header in the fifth and sixth search areas (+ bad block list 4 sectors later). */
   nbad = build_dbbt(&bcb, &bbtn, np);
   memset(rb->page_buf, 0, g->page_size + g->oob_size);
   memcpy(rb->page_buf, &bcb, sizeof(bcb));
@@ -433,10 +468,14 @@ int imx23_romboot_write_sb(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
     for (area = 0U; area < 2U; area++) {
       for (stride = 0U; stride < area_strides; stride++) {
         blk = (4U + area) * area_strides + stride;
+        if (imx23_nand_is_bad(np, blk)) {
+          continue;
+        }
         memset(rb->page_buf, 0, g->page_size + g->oob_size);
         memcpy(rb->page_buf, &bbtn, sizeof(bbtn) > g->page_size ?
                g->page_size : sizeof(bbtn));
-        rc = imx23_nand_write_page(np, blk * ppb + 1U, rb->page_buf, NULL);
+        rc = imx23_nand_write_page(np, blk * ppb + (4U * 2048U) / g->page_size,
+                                   rb->page_buf, NULL);
         if (rc != IMX23_NAND_OK) {
           return rc;
         }
@@ -444,8 +483,134 @@ int imx23_romboot_write_sb(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
     }
   }
 
-  /* 4) Bootstream image into the requested slot, skipping bad blocks. */
-  return write_bootstream(rb, rd, ctx, sb_len, boot_blk);
+  return IMX23_NAND_OK;
+}
+
+/* Check the copies of one boot control block: every good block of the two
+   search areas starting at first_block must hold exactly the expected
+   page (raw Hamming NCB or BCH-protected LDLB/DBBT). */
+static int verify_bcb_pages(imx23_romboot_t *rb, uint32_t first_block,
+                            const uint8_t *expect, uint32_t len, bool raw,
+                            uint32_t page_in_blk, uint32_t *where) {
+  IMX23NANDDriver *np = rb->np;
+  const imx23_nand_geo_t *g = imx23_nand_geo(np);
+  uint32_t i, good = 0U;
+  int rc, corr;
+
+  for (i = 0U; i < 2U * IMX23_ROMBOOT_STRIDES_PER_AREA; i++) {
+    uint32_t blk = first_block + i;
+    uint32_t page = blk * g->pages_per_block + page_in_blk;
+
+    if (imx23_nand_is_bad(np, blk)) {
+      continue;
+    }
+    if (raw) {
+      rc = imx23_nand_read_page_raw(np, page, rb->page_buf,
+                                    &rb->page_buf[g->page_size]);
+    }
+    else {
+      rc = imx23_nand_read_page(np, page, rb->page_buf, NULL, &corr);
+    }
+    if (rc != IMX23_NAND_OK || memcmp(rb->page_buf, expect, len) != 0) {
+      *where = blk;
+      return rc != IMX23_NAND_OK ? rc : IMX23_ROMBOOT_ERR_VERIFY;
+    }
+    good++;
+  }
+  if (good == 0U) {
+    *where = first_block;
+    return IMX23_ROMBOOT_ERR_VERIFY;
+  }
+  return IMX23_NAND_OK;
+}
+
+int imx23_romboot_verify_sb(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
+                            void *ctx, uint32_t sb_len, uint32_t slot,
+                            uint32_t *where) {
+  IMX23NANDDriver *np = rb->np;
+  const imx23_nand_geo_t *g = imx23_nand_geo(np);
+  uint32_t dummy, boot_blk, blk, pib = 0U, off = 0U, nbad;
+  uint32_t strides = IMX23_ROMBOOT_STRIDES_PER_AREA;
+  uint8_t expect[HC_MAGIC_OFFSET + 2U * HC_DATA_BYTES];
+  romboot_bcb_t bcb;
+  romboot_bbtn_t bbtn;
+  int rc, corr;
+
+  if (where == NULL) {
+    where = &dummy;
+  }
+  if (!np->ready || slot >= IMX23_ROMBOOT_SLOTS) {
+    return IMX23_NAND_ERR_PARAM;
+  }
+  boot_blk = imx23_romboot_bootstream_block(g, slot);
+
+  /* NCB: the raw page, compared up to the end of the parity copy. */
+  build_ncb(&bcb, g);
+  memset(rb->cmp_buf, 0, sizeof(expect));
+  hc_encode_13_8(&bcb, rb->cmp_buf);
+  memcpy(expect, rb->cmp_buf, sizeof(expect));
+  rc = verify_bcb_pages(rb, 0U, expect, sizeof(expect), true, 0U, where);
+  if (rc != IMX23_NAND_OK) {
+    return rc;
+  }
+
+  /* LDLB and DBBT headers (BCH pages). */
+  build_ldlb(&bcb, g, boot_blk * g->block_size, (sb_len + 2047U) / 2048U);
+  rc = verify_bcb_pages(rb, 2U * strides, (const uint8_t *)&bcb, sizeof(bcb),
+                        false, 0U, where);
+  if (rc != IMX23_NAND_OK) {
+    return rc;
+  }
+  nbad = build_dbbt(&bcb, &bbtn, np);
+  rc = verify_bcb_pages(rb, 4U * strides, (const uint8_t *)&bcb, sizeof(bcb),
+                        false, 0U, where);
+  if (rc != IMX23_NAND_OK) {
+    return rc;
+  }
+  if (nbad > 0U) {
+    rc = verify_bcb_pages(rb, 4U * strides, (const uint8_t *)&bbtn,
+                          sizeof(bbtn) > g->page_size ? g->page_size :
+                          sizeof(bbtn), false, (4U * 2048U) / g->page_size,
+                          where);
+    if (rc != IMX23_NAND_OK) {
+      return rc;
+    }
+  }
+
+  /* Bootstream: same block walk as write_bootstream(). */
+  blk = boot_blk;
+  while (off < sb_len) {
+    uint32_t chunk = sb_len - off;
+
+    if (blk >= boot_blk + IMX23_ROMBOOT_SLOT_BLOCKS || blk >= g->blocks) {
+      *where = blk;
+      return IMX23_ROMBOOT_ERR_VERIFY;
+    }
+    if (imx23_nand_is_bad(np, blk)) {
+      blk++;
+      pib = 0U;
+      continue;
+    }
+    if (chunk > g->page_size) {
+      chunk = g->page_size;
+    }
+    rc = rd(ctx, off, rb->cmp_buf, chunk);
+    if (rc != IMX23_NAND_OK) {
+      return rc;
+    }
+    rc = imx23_nand_read_page(np, blk * g->pages_per_block + pib,
+                              rb->page_buf, NULL, &corr);
+    if (rc != IMX23_NAND_OK || memcmp(rb->page_buf, rb->cmp_buf, chunk) != 0) {
+      *where = blk;
+      return rc != IMX23_NAND_OK ? rc : IMX23_ROMBOOT_ERR_VERIFY;
+    }
+    off += chunk;
+    if (++pib >= g->pages_per_block) {
+      blk++;
+      pib = 0U;
+    }
+  }
+  return IMX23_NAND_OK;
 }
 
 int imx23_romboot_set_boot_slot(imx23_romboot_t *rb, uint32_t slot,

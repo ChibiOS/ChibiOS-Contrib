@@ -48,14 +48,18 @@
 /* Module constants.                                                         */
 /*===========================================================================*/
 
-#define IMX23_ROMBOOT_SEARCH_EXPONENT   2U      /* 2^2 strides per area     */
+/* Stride = one erase block (kobs-ng PAGES_PER_STRIDE). Exponent 1 gives
+   2-block search areas, as used with kobs-ng on the K9LBG08 part. */
+#define IMX23_ROMBOOT_SEARCH_EXPONENT   1U      /* 2^1 strides per area     */
 #define IMX23_ROMBOOT_STRIDES_PER_AREA  (1U << IMX23_ROMBOOT_SEARCH_EXPONENT)
 /* Physical blocks reserved for ROM structures + bootstream image. LittleFS
    must start past this (see imx23_romboot_lfs_base()). */
-#define IMX23_ROMBOOT_RESERVE_BLOCKS    48U
-/* Two bootstream slots of 16 blocks (8 MiB) each after the BCB area. */
-#define IMX23_ROMBOOT_SLOT_BLOCKS       16U
+#define IMX23_ROMBOOT_RESERVE_BLOCKS    144U
+/* Two bootstream slots of 64 blocks (32 MiB with 512 KiB blocks) each after
+   the 12-block BCB area; the reserve leaves a few spare blocks for bad ones. */
+#define IMX23_ROMBOOT_SLOT_BLOCKS       64U
 #define IMX23_ROMBOOT_SLOTS             2U
+#define IMX23_ROMBOOT_ERR_VERIFY        (-20)   /* read-back mismatch       */
 
 /* Fingerprints (little-endian ASCII). */
 #define ROMBOOT_FP_STMP   0x504D5453U   /* 'STMP' */
@@ -81,6 +85,8 @@ typedef struct {
   IMX23NANDDriver *np;                                /**< NAND driver     */
   uint8_t page_buf[IMX23_NAND_MAX_PAGE_TOTAL]         /**< page+oob stage  */
     __attribute__((aligned(32)));
+  uint8_t cmp_buf[IMX23_NAND_MAX_PAGE_TOTAL]          /**< verify source   */
+    __attribute__((aligned(32)));
 } imx23_romboot_t;
 
 /**
@@ -105,6 +111,13 @@ extern "C" {
      is updated to point at that slot, so after reset the BootROM boots it. */
   int      imx23_romboot_write_sb(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
                                   void *ctx, uint32_t sb_len, uint32_t slot);
+  /* Read everything written by imx23_romboot_write_sb() back (NCB raw,
+     LDLB/DBBT/bootstream through BCH) and compare it with the source.
+     Returns IMX23_NAND_OK or a negative code; *where gets the failing
+     block when not NULL. */
+  int      imx23_romboot_verify_sb(imx23_romboot_t *rb, imx23_romboot_read_fn rd,
+                                   void *ctx, uint32_t sb_len, uint32_t slot,
+                                   uint32_t *where);
   /* Re-point the LDLB at an already-written slot without rewriting the
      image (used to roll back / switch slots). */
   int      imx23_romboot_set_boot_slot(imx23_romboot_t *rb, uint32_t slot,

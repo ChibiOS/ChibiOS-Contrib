@@ -101,6 +101,10 @@ static int lfs_nand_read(const struct lfs_config *c, lfs_block_t block,
                          lfs_off_t off, void *buffer, lfs_size_t size) {
   nand_lfs_t *nl = (nand_lfs_t *)c->context;
 
+  if (block >= c->block_count || off > c->block_size ||
+      size > c->block_size - off) {
+    return LFS_ERR_INVAL;
+  }
   if (nl->bd->lread(nl->bd->ctx, nl->base_lblock + block, off, buffer, size)
       != 0) {
     return LFS_ERR_IO;
@@ -117,6 +121,11 @@ static int lfs_nand_prog(const struct lfs_config *c, lfs_block_t block,
   lfs_size_t s = size;
   const uint8_t *p = (const uint8_t *)buffer;
 
+  if (block >= c->block_count || off > c->block_size ||
+      size > c->block_size - off || off % page_size != 0U ||
+      size % page_size != 0U) {
+    return LFS_ERR_INVAL;
+  }
   /* prog_size == page size, so prog calls are whole pages. */
   while (s > 0U) {
     uint32_t page = (uint32_t)(o / page_size);
@@ -138,6 +147,9 @@ static int lfs_nand_prog(const struct lfs_config *c, lfs_block_t block,
 static int lfs_nand_erase(const struct lfs_config *c, lfs_block_t block) {
   nand_lfs_t *nl = (nand_lfs_t *)c->context;
 
+  if (block >= c->block_count) {
+    return LFS_ERR_INVAL;
+  }
   if (nl->bd->lerase(nl->bd->ctx, nl->base_lblock + block) != 0) {
     return LFS_ERR_IO;
   }
@@ -159,13 +171,15 @@ static int lfs_nand_sync(const struct lfs_config *c) {
  *
  * @param[in] nl              binding object
  * @param[in] bd              backing MTD-style NAND block device ops
- * @param[in] base_lblock     first logical block reserved for the volume
- * @param[in] format_on_fail  if true, format the volume when mount fails
+ * @param[in] base_lblock     first logical block of the volume
+ * @param[in] block_count     number of logical blocks in the volume
+ * @param[in] format_on_fail  if true, format when mount reports corruption
  *
  * @return  0 on success, littlefs error code otherwise.
  */
 int nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
-                   uint32_t base_lblock, bool format_on_fail) {
+                   uint32_t base_lblock, uint32_t block_count,
+                   bool format_on_fail) {
   uint32_t lblocks;
   int rc;
 
@@ -173,7 +187,10 @@ int nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
   osalDbgCheck(bd->page_size > 0U && bd->page_size <= NAND_CHIP_MAX_PAGE_SIZE);
   osalDbgCheck(bd->block_size > 0U && bd->block_size % bd->page_size == 0U);
   lblocks = bd->lblocks(bd->ctx);
-  osalDbgCheck(base_lblock < lblocks);
+  if (base_lblock >= lblocks || block_count == 0U ||
+      block_count > lblocks - base_lblock) {
+    return LFS_ERR_INVAL;
+  }
 
   memset(nl, 0, sizeof(*nl));
   nl->bd = bd;
@@ -183,7 +200,8 @@ int nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
   nl->cfg.read_size       = bd->page_size;
   nl->cfg.prog_size       = bd->page_size;
   nl->cfg.block_size      = bd->block_size;
-  nl->cfg.block_count     = lblocks - base_lblock;
+  nl->cfg.block_count     = block_count;
+  nl->cfg.block_cycles    = 500;
   nl->cfg.cache_size      = bd->page_size;
   nl->cfg.lookahead_size  = sizeof(nl->lookahead);
   nl->cfg.read_buffer     = nl->read_buf;
@@ -195,7 +213,7 @@ int nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
   nl->cfg.sync            = lfs_nand_sync;
 
   rc = lfs_mount(&nl->lfs, &nl->cfg);
-  if (rc != LFS_ERR_OK && format_on_fail) {
+  if (rc == LFS_ERR_CORRUPT && format_on_fail) {
     rc = lfs_format(&nl->lfs, &nl->cfg);
     if (rc == LFS_ERR_OK) {
       rc = lfs_mount(&nl->lfs, &nl->cfg);

@@ -88,7 +88,10 @@ int nand_chip_decode(const uint8_t *id, nand_chip_geo_t *g) {
   unsigned i;
   uint32_t gbit = 0U;
   bool mlc = false;
+  uint8_t id_copy[8];
 
+  memcpy(id_copy, id, sizeof(id_copy));
+  id = id_copy;
   memset(g, 0, sizeof(*g));
   memcpy(g->id, id, 8U);
   g->id_len = 5U;

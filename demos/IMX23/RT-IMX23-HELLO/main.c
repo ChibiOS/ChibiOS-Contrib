@@ -619,7 +619,7 @@ static void cmd_nand(BaseSequentialStream *chp, int argc, char *argv[]) {
     chprintf(chp, "erase block %lu: %s\r\n", (unsigned long)blk,
              rc == IMX23_NAND_OK ? "OK" : "FAILED");
     if (rc == IMX23_NAND_ERR_ERASE) {
-      imx23_nand_mark_bad(&IMX23NAND1, blk);
+      imx23_nand_mark_bad_ram(&IMX23NAND1, blk);
       chprintf(chp, "block %lu marked bad in BBT\r\n", (unsigned long)blk);
     }
     return;
@@ -777,7 +777,10 @@ static void cmd_lfs(BaseSequentialStream *chp, int argc, char *argv[]) {
       chprintf(chp, "nand init failed: %d\r\n", rc);
       return;
     }
-    rc = nand_lfs_mount(&nand_lfs, &nand_bd, lfs_base_lblock(), format);
+    uint32_t base = lfs_base_lblock();
+    uint32_t blocks = nand_bd_lblocks(&IMX23NAND1);
+    rc = nand_lfs_mount(&nand_lfs, &nand_bd, base,
+                        base < blocks ? blocks - base : 0U, format);
     chprintf(chp, "lfs mount: %s (%d)\r\n",
              rc == LFS_ERR_OK ? "OK" : "FAILED", rc);
     return;
@@ -1233,7 +1236,10 @@ int main(void) {
 #if defined(BOARD_IMX23_EVK) && !IMX23_HELLO_SHELL_ONLY
   /* Mount NAND LittleFS at startup and expose it over TFTP (UDP 69). */
   if (nand_ensure() == IMX23_NAND_OK && !nand_lfs.mounted) {
-    int rc = nand_lfs_mount(&nand_lfs, &nand_bd, lfs_base_lblock(), false);
+    uint32_t base = lfs_base_lblock();
+    uint32_t blocks = nand_bd_lblocks(&IMX23NAND1);
+    int rc = nand_lfs_mount(&nand_lfs, &nand_bd, base,
+                            base < blocks ? blocks - base : 0U, false);
     if (rc == LFS_ERR_OK) {
       log_line("NAND LittleFS mounted");
 #if HAL_USE_USB

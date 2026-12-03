@@ -109,7 +109,10 @@ void imx23_dma_start(unsigned bus, unsigned ch, imx23_dma_ccw_t *ccw) {
 
   IMX23_REG(IMX23_DMA_CH_NXTCMDAR(bus, ch)) = (uint32_t)(uintptr_t)ccw;
   /* Kick the channel: one semaphore increment per pending command. */
-  IMX23_REG(IMX23_DMA_CH_SEMA(bus, ch) + 4U) = 1U;   /* SEMA_SET */
+  IMX23_REG(IMX23_DMA_CH_SEMA(bus, ch)) = 1U;
+  if (bus == IMX23_DMA_APBH) {
+    IMX23_REG_CLR(IMX23_APBH_CTRL0, 1U << (8U + ch));
+  }
 }
 
 /**
@@ -124,7 +127,10 @@ void imx23_dma_start_chain(unsigned bus, unsigned ch, imx23_dma_ccw_t *ccw,
 
   IMX23_REG(IMX23_DMA_CH_NXTCMDAR(bus, ch)) = (uint32_t)(uintptr_t)ccw;
   /* Kick the channel: one semaphore increment per pending command. */
-  IMX23_REG(IMX23_DMA_CH_SEMA(bus, ch) + 4U) = ndesc;   /* SEMA_SET */
+  IMX23_REG(IMX23_DMA_CH_SEMA(bus, ch)) = ndesc;
+  if (bus == IMX23_DMA_APBH) {
+    IMX23_REG_CLR(IMX23_APBH_CTRL0, 1U << (8U + ch));
+  }
 }
 
 /**
@@ -146,7 +152,7 @@ void imx23_dma_stop(unsigned bus, unsigned ch) {
  */
 bool imx23_dma_done(unsigned bus, unsigned ch) {
 
-  return (IMX23_REG(IMX23_DMA_CH_SEMA(bus, ch)) & 0xFFU) == 0U;
+  return (IMX23_REG(IMX23_DMA_CH_SEMA(bus, ch)) & 0x00FF0000U) == 0U;
 }
 
 /**
@@ -167,9 +173,8 @@ void imx23_dma_wait(unsigned bus, unsigned ch) {
  */
 void imx23_dma_irq_clear(unsigned bus, unsigned ch) {
 
-  IMX23_REG(dma_ctrl1[bus] + 4U) = 1U << ch;   /* CTRL1_SET? no: write raw */
-  IMX23_REG(dma_ctrl1[bus]) = 1U << ch;
-  IMX23_REG(dma_ctrl2[bus]) = 1U << ch;
+  IMX23_REG_CLR(dma_ctrl1[bus], 1U << ch);
+  IMX23_REG_CLR(dma_ctrl2[bus], 1U << ch);
 }
 
 /** @} */

@@ -31,7 +31,8 @@
  *          read_size = prog_size = NAND page size, block_size = NAND erase
  *          block size, so every littlefs prog is exactly one full NAND page.
  *
- *          Build littlefs with -DLFS_THREADSAFE=0 and add ext/littlefs
+ *          Leave LFS_THREADSAFE undefined, serialize access externally, and
+ *          add ext/littlefs
  *          (lfs.c, lfs_util.c) plus this directory to the build.
  *
  * @addtogroup NAND
@@ -88,8 +89,11 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
+  /* The volume occupies [base_lblock, base_lblock + block_count).
+     format_on_fail applies only to LFS_ERR_CORRUPT, not I/O errors. */
   int   nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
-                       uint32_t base_lblock, bool format_on_fail);
+                       uint32_t base_lblock, uint32_t block_count,
+                       bool format_on_fail);
   int   nand_lfs_unmount(nand_lfs_t *nl);
   lfs_t *nand_lfs_handle(nand_lfs_t *nl);
 #ifdef __cplusplus

@@ -61,6 +61,7 @@
 /* NAND flash command opcodes. */
 #define IMX23_NAND_CMD_READ0        0x00U
 #define IMX23_NAND_CMD_READOOB      0x50U
+#define IMX23_NAND_CMD_SEQIN        0x80U
 #define IMX23_NAND_CMD_PAGEPROG     0x10U
 #define IMX23_NAND_CMD_READ0_CONF   0x30U
 #define IMX23_NAND_CMD_ERASE0       0x60U
@@ -117,11 +118,13 @@ typedef struct {
   imx23_nand_geo_t  geo;                        /**< probed geometry       */
   uint8_t           cs;                         /**< GPMI chip select      */
   uint8_t           dma_ch;                     /**< APBH channel          */
+  bool              probed;                     /**< geometry is valid     */
   bool              ready;                      /**< init done, BBT valid  */
   bitmap_t          bbt;                        /**< 1 bit per phys block  */
   bitmap_word_t     bbt_array[IMX23_NAND_BBT_WORDS];
   uint16_t          l2p[IMX23_NAND_MAX_BLOCKS]; /**< logical->physical map */
   bool              mlc;                        /**< MLC: BBM in last page  */
+  uint32_t          fail_regs[8];               /**< regs at last DMA timeout */
   uint32_t          layout0;                    /**< BCH FLASH0LAYOUT0      */
   uint32_t          layout1;                    /**< BCH FLASH0LAYOUT1      */
   /* DMA resources (word aligned, in SDRAM via the global object). */
@@ -141,8 +144,12 @@ extern "C" {
 
 extern IMX23NANDDriver IMX23NAND1;
 
-  /* Init: pinctrl + GPMI clock + hardware reset + JEDEC probe + BCH layout
-     + in-RAM BBT scan + logical block map. cs = GPMI chip select (0..3). */
+  /* Probe initializes the controller and reads the ID without scanning.
+     geo.id_len is nonzero only if the ID transfer succeeded. */
+  int  imx23_nand_probe(IMX23NANDDriver *np, uint8_t cs);
+  /* Scan builds the in-RAM BBT and logical block map after a probe. */
+  int  imx23_nand_scan(IMX23NANDDriver *np);
+  /* Init combines probe and scan. cs = GPMI chip select (0..3). */
   int  imx23_nand_init(IMX23NANDDriver *np, uint8_t cs);
   const imx23_nand_geo_t *imx23_nand_geo(IMX23NANDDriver *np);
 
@@ -160,7 +167,7 @@ extern IMX23NANDDriver IMX23NAND1;
                                 uint8_t *data, uint8_t *oob);
   int  imx23_nand_write_page_raw(IMX23NANDDriver *np, uint32_t page,
                                  const uint8_t *data, const uint8_t *oob);
-  /* Raw OOB-only read (NAND READ OOB command), no ECC. */
+  /* Raw OOB-only read, no ECC. */
   int  imx23_nand_read_oob_raw(IMX23NANDDriver *np, uint32_t page,
                                uint8_t *oob);
 
@@ -168,8 +175,16 @@ extern IMX23NANDDriver IMX23NAND1;
   int  imx23_nand_erase_block(IMX23NANDDriver *np, uint32_t block);
   /* Bad block test (factory mark from the BBT scan, or marked at runtime). */
   bool imx23_nand_is_bad(IMX23NANDDriver *np, uint32_t block);
-  /* Mark a block bad in the RAM BBT (no on-flash BBT is maintained). */
-  void imx23_nand_mark_bad(IMX23NANDDriver *np, uint32_t block);
+  /* Mark the RAM BBT, then write and verify a persistent flash mark.
+     The logical numbering changes at the next scan. */
+  int  imx23_nand_mark_bad(IMX23NANDDriver *np, uint32_t block);
+  /* RAM BBT only; the logical numbering and flash stay untouched. */
+  void imx23_nand_mark_bad_ram(IMX23NANDDriver *np, uint32_t block);
+  /* Erase a block even if bad (wiping its mark), then re-mark it if the
+     erase fails (or, with full, a page of it is unreadable). Rescan
+     afterwards. */
+  int  imx23_nand_scrub_block(IMX23NANDDriver *np, uint32_t block,
+                              bool full);
 
   /* MTD-style logical block device over the good blocks (bad blocks are
      skipped; logical block n maps to the n-th good physical block). */

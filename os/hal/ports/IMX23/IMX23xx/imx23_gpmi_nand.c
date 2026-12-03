@@ -54,6 +54,7 @@
 /* Timeouts. */
 #define NAND_DMA_TIMEOUT_MS     2000U
 #define NAND_BCH_TIMEOUT_MS     500U
+#define NAND_RESET_TIMEOUT_MS   100U
 
 /* GPMI clock: 24MHz XTAL, divider 1 -> 24MHz GPMI clock.
    TIMING0 AS=2, DS=1, DH=1 -> pin clock = 24/(1+1) = 12MHz, tRP = 83ns,
@@ -111,6 +112,17 @@ static bool bch_wait_complete(void) {
     }
   }
   IMX23_REG_CLR(IMX23_BCH_CTRL, IMX23_BCH_CTRL_COMPLETE_IRQ);
+  return true;
+}
+
+static bool wait_reg(uint32_t reg, uint32_t mask, bool set) {
+  systime_t t0 = chVTGetSystemTimeX();
+
+  while (((IMX23_REG(reg) & mask) != 0U) != set) {
+    if ((chVTGetSystemTimeX() - t0) >= NAND_MS2TICKS(NAND_RESET_TIMEOUT_MS)) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -256,6 +268,14 @@ static int nand_run(IMX23NANDDriver *np, unsigned n) {
   imx23_dma_irq_clear(IMX23_DMA_APBH, np->dma_ch);
   imx23_dma_start_chain(IMX23_DMA_APBH, np->dma_ch, &np->ccw[0], n);
   if (!wait_sema(np, NAND_DMA_TIMEOUT_MS)) {
+    np->fail_regs[0] = IMX23_REG(IMX23_DMA_CH_CMD(IMX23_DMA_APBH, np->dma_ch));
+    np->fail_regs[1] = IMX23_REG(IMX23_DMA_CH_BAR(IMX23_DMA_APBH, np->dma_ch));
+    np->fail_regs[2] = IMX23_REG(IMX23_DMA_CH_SEMA(IMX23_DMA_APBH, np->dma_ch));
+    np->fail_regs[3] = IMX23_REG(IMX23_DMA_CH_NXTCMDAR(IMX23_DMA_APBH, np->dma_ch));
+    np->fail_regs[4] = IMX23_REG(IMX23_GPMI_CTRL0);
+    np->fail_regs[5] = IMX23_REG(IMX23_GPMI_STAT);
+    np->fail_regs[6] = IMX23_REG(IMX23_GPMI_DEBUG);
+    np->fail_regs[7] = IMX23_REG(IMX23_APBH_CTRL1);
     imx23_dma_stop(IMX23_DMA_APBH, np->dma_ch);
     imx23_dma_reset(IMX23_DMA_APBH, np->dma_ch);
     return IMX23_NAND_ERR_IO;
@@ -284,8 +304,8 @@ static int nand_send_cmd(IMX23NANDDriver *np, const uint8_t *bytes,
 static unsigned nand_page_addr(IMX23NANDDriver *np, uint32_t page,
                                uint8_t *out /* >= 5 bytes */) {
   const imx23_nand_geo_t *g = &np->geo;
-  uint32_t row = page / g->pages_per_block;
-  uint32_t col = (page % g->pages_per_block) * g->page_size;
+  uint32_t row = page;
+  uint32_t col = 0U;
   unsigned n = 0U;
 
   out[n++] = (uint8_t)(col & 0xFFU);
@@ -304,26 +324,32 @@ static unsigned nand_page_addr(IMX23NANDDriver *np, uint32_t page,
 static unsigned nand_row_addr(IMX23NANDDriver *np, uint32_t block,
                               uint8_t *out /* >= 3 bytes */) {
   const imx23_nand_geo_t *g = &np->geo;
+  uint32_t row = block * g->pages_per_block;
   unsigned n = 0U;
 
-  out[n++] = (uint8_t)(block & 0xFFU);
-  out[n++] = (uint8_t)((block >> 8) & 0xFFU);
+  out[n++] = (uint8_t)(row & 0xFFU);
+  out[n++] = (uint8_t)((row >> 8) & 0xFFU);
   if (g->row_bytes > 2U) {
-    out[n++] = (uint8_t)((block >> 16) & 0xFFU);
+    out[n++] = (uint8_t)((row >> 16) & 0xFFU);
   }
   return n;
 }
 
 /* GPMI clock: 24MHz XTAL, divider 1, bypass PLL. */
-static void gpmi_clock_setup(void) {
+static bool gpmi_clock_setup(void) {
 
-  IMX23_REG_CLR(IMX23_CLKCTRL_GPMI, IMX23_CLKCTRL_GPMI_CLKGATE);
-  while ((IMX23_REG(IMX23_CLKCTRL_GPMI) & IMX23_CLKCTRL_GPMI_CLKGATE) != 0U) {
-  }
-  IMX23_REG(IMX23_CLKCTRL_GPMI) = 1U;      /* DIV = 1                     */
-  while ((IMX23_REG(IMX23_CLKCTRL_GPMI) & IMX23_CLKCTRL_GPMI_BUSY) != 0U) {
-  }
   IMX23_REG_SET(IMX23_CLKCTRL_CLKSEQ, IMX23_CLKCTRL_CLKSEQ_BYPASS_GPMI);
+  IMX23_REG(IMX23_CLKCTRL_GPMI) &= ~IMX23_CLKCTRL_GPMI_CLKGATE;
+  if (!wait_reg(IMX23_CLKCTRL_GPMI, IMX23_CLKCTRL_GPMI_CLKGATE, false)) {
+    return false;
+  }
+  IMX23_REG(IMX23_CLKCTRL_GPMI) =
+      (IMX23_REG(IMX23_CLKCTRL_GPMI) &
+       ~(IMX23_CLKCTRL_GPMI_DIV_MASK | IMX23_CLKCTRL_GPMI_DIV_FRAC_EN)) | 1U;
+  if (!wait_reg(IMX23_CLKCTRL_GPMI, IMX23_CLKCTRL_GPMI_BUSY, false)) {
+    return false;
+  }
+  return true;
 }
 
 /* GPMI pads (EVK wiring): bank0 pins 0-7 (D0-7), 16 CLE, 17 ALE, 19 RDY0,
@@ -346,28 +372,36 @@ static void gpmi_pinctrl_setup(void) {
 }
 
 /* mxs-style block reset. just_enable: only clear SFTRST/CLKGATE (MX23 BCH). */
-static void gpmi_reset_block(uint32_t reg, bool just_enable) {
+static bool gpmi_reset_block(uint32_t reg, bool just_enable) {
 
   IMX23_REG_CLR(reg, IMX23_GPMI_CTRL0_SFTRST);
-  while ((IMX23_REG(reg) & IMX23_GPMI_CTRL0_SFTRST) != 0U) {
+  if (!wait_reg(reg, IMX23_GPMI_CTRL0_SFTRST, false)) {
+    return false;
   }
   IMX23_REG_CLR(reg, IMX23_GPMI_CTRL0_CLKGATE);
   if (!just_enable) {
     IMX23_REG_SET(reg, IMX23_GPMI_CTRL0_SFTRST);
-    while ((IMX23_REG(reg) & IMX23_GPMI_CTRL0_CLKGATE) == 0U) {
+    if (!wait_reg(reg, IMX23_GPMI_CTRL0_CLKGATE, true)) {
+      return false;
     }
-    IMX23_REG_CLR(reg, IMX23_GPMI_CTRL0_SFTRST);
-    while ((IMX23_REG(reg) & IMX23_GPMI_CTRL0_SFTRST) != 0U) {
-    }
-    IMX23_REG_CLR(reg, IMX23_GPMI_CTRL0_CLKGATE);
   }
+  IMX23_REG_CLR(reg, IMX23_GPMI_CTRL0_SFTRST);
+  if (!wait_reg(reg, IMX23_GPMI_CTRL0_SFTRST, false)) {
+    return false;
+  }
+  IMX23_REG_CLR(reg, IMX23_GPMI_CTRL0_CLKGATE);
+  return wait_reg(reg, IMX23_GPMI_CTRL0_CLKGATE, false);
 }
 
-static void gpmi_hw_init(IMX23NANDDriver *np) {
+static bool gpmi_hw_init(IMX23NANDDriver *np) {
 
-  gpmi_reset_block(IMX23_GPMI_CTRL0, false);
+  if (!gpmi_reset_block(IMX23_GPMI_CTRL0, false)) {
+    return false;
+  }
   /* MX23 BCH erratum: just ungate, no full reset. */
-  gpmi_reset_block(IMX23_BCH_CTRL, true);
+  if (!gpmi_reset_block(IMX23_BCH_CTRL, true)) {
+    return false;
+  }
 
   /* NAND mode (GPMI_MODE=0), IRQRDY polarity, release DEV_RESET, BCH. */
   IMX23_REG(IMX23_GPMI_CTRL1) =
@@ -383,6 +417,7 @@ static void gpmi_hw_init(IMX23NANDDriver *np) {
   IMX23_REG_SET(IMX23_BCH_CTRL, IMX23_BCH_CTRL_COMPLETE_IRQ_EN);
 
   imx23_dma_reset(IMX23_DMA_APBH, np->dma_ch);
+  return true;
 }
 
 /* Program the BCH flash layout for the probed geometry. */
@@ -435,22 +470,19 @@ static int nand_decode_id(IMX23NANDDriver *np, const uint8_t *id) {
   return IMX23_NAND_OK;
 }
 
+static int nand_read_oob_raw(IMX23NANDDriver *np, uint32_t page, uint8_t *oob);
+static int nand_read_raw_at(IMX23NANDDriver *np, uint32_t page, uint32_t col,
+                            uint8_t *buf, uint32_t n);
+
 /*===========================================================================*/
 /* Module exported functions.                                                */
 /*===========================================================================*/
 
 /**
- * @brief   Full driver initialization.
- * @details Ungates the GPMI clock, configures the pads, resets the GPMI/BCH
- *          blocks, reads the JEDEC ID, programs the BCH layout, then scans
- *          all erase blocks for factory bad block marks (in-RAM BBT) and
- *          builds the logical->physical block map.
- *
- * @return  IMX23_NAND_OK or a negative error code.
+ * @brief   Initialize the controller and identify the NAND without scanning.
  */
-int imx23_nand_init(IMX23NANDDriver *np, uint8_t cs) {
+int imx23_nand_probe(IMX23NANDDriver *np, uint8_t cs) {
   int rc;
-  uint32_t b, good;
 
   osalDbgCheck(np != NULL);
   osalDbgCheck(cs < 4U);
@@ -459,9 +491,13 @@ int imx23_nand_init(IMX23NANDDriver *np, uint8_t cs) {
   np->cs     = cs;
   np->dma_ch = IMX23_DMA_CH_GPMI0 + cs;
 
-  gpmi_clock_setup();
+  if (!gpmi_clock_setup()) {
+    return IMX23_NAND_ERR_TIMEOUT;
+  }
   gpmi_pinctrl_setup();
-  gpmi_hw_init(np);
+  if (!gpmi_hw_init(np)) {
+    return IMX23_NAND_ERR_TIMEOUT;
+  }
 
   /* NAND reset command. */
   {
@@ -476,36 +512,72 @@ int imx23_nand_init(IMX23NANDDriver *np, uint8_t cs) {
   if (rc != IMX23_NAND_OK) {
     return rc;
   }
+  np->geo.id_len = 8U;
   rc = nand_decode_id(np, np->geo.id);
   if (rc != IMX23_NAND_OK) {
     return rc;
   }
+  if (np->geo.blocks > IMX23_NAND_MAX_BLOCKS) {
+    return IMX23_NAND_ERR_UNKNOWN_CHIP;
+  }
 
   bch_set_layout(np);
+  np->probed = true;
+  return IMX23_NAND_OK;
+}
 
-  /* In-RAM BBT: scan the bad block mark in the OOB of the BBM page(s).
-     SLC Samsung: first and second page of each block; MLC: last page. */
+int imx23_nand_scan(IMX23NANDDriver *np) {
+  int rc;
+  uint32_t b, good;
+
+  if (!np->probed) {
+    return IMX23_NAND_ERR_NOT_READY;
+  }
+  np->ready = false;
+
+  /* In-RAM BBT: factory mark in the OOB of the BBM page(s) (SLC Samsung:
+     first and second page of each block; MLC: last page). */
   np->bbt.array = np->bbt_array;
   np->bbt.len   = (np->geo.blocks + 31U) / 32U;
   bitmapObjectInit(&np->bbt, 0U);    /* all good */
 
   for (b = 0U; b < np->geo.blocks; b++) {
     uint32_t p0 = b * np->geo.pages_per_block;
-    uint32_t p1 = np->mlc ? (p0 + np->geo.pages_per_block - 1U) : (p0 + 1U);
+    uint32_t p1 = p0 + 1U;
     uint8_t oob[IMX23_NAND_MAX_OOB_SIZE];
 
-    rc = imx23_nand_read_oob_raw(np, p0, oob);
+    if (np->mlc) {
+      p0 += np->geo.pages_per_block - 1U;
+    }
+    rc = nand_read_oob_raw(np, p0, oob);
     if (rc != IMX23_NAND_OK) {
-      bitmapSet(&np->bbt, b);        /* unreadable -> treat as bad */
-      continue;
+      return rc;
     }
     if (oob[0] != 0xFFU) {
-      bitmapSet(&np->bbt, b);
-      continue;
+      /* The BCH layout of a page we wrote (boot area, bootstream) covers the
+         mark position, so only a block whose marked page is not a valid
+         BCH page with 0xFF metadata is really bad. */
+      int corr;
+
+      np->ready = true;
+      rc = imx23_nand_read_page(np, p0, np->data_buf, oob, &corr);
+      np->ready = false;
+      if (rc != IMX23_NAND_OK && rc != IMX23_NAND_ERR_ECC) {
+        return rc;
+      }
+      /* An all-zero factory-bad page is a valid BCH codeword too; pages we
+         write carry 0xFF metadata. */
+      if (rc == IMX23_NAND_ERR_ECC || oob[0] != 0xFFU) {
+        bitmapSet(&np->bbt, b);
+        continue;
+      }
     }
     if (!np->mlc) {
-      rc = imx23_nand_read_oob_raw(np, p1, oob);
-      if (rc != IMX23_NAND_OK || oob[0] != 0xFFU) {
+      rc = nand_read_oob_raw(np, p1, oob);
+      if (rc != IMX23_NAND_OK) {
+        return rc;
+      }
+      if (oob[0] != 0xFFU) {
         bitmapSet(&np->bbt, b);
       }
     }
@@ -522,6 +594,12 @@ int imx23_nand_init(IMX23NANDDriver *np, uint8_t cs) {
   np->ready = true;
 
   return IMX23_NAND_OK;
+}
+
+int imx23_nand_init(IMX23NANDDriver *np, uint8_t cs) {
+  int rc = imx23_nand_probe(np, cs);
+
+  return rc == IMX23_NAND_OK ? imx23_nand_scan(np) : rc;
 }
 
 const imx23_nand_geo_t *imx23_nand_geo(IMX23NANDDriver *np) {
@@ -562,11 +640,13 @@ int imx23_nand_read_page(IMX23NANDDriver *np, uint32_t page,
   ccw_cmd(np, 2U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WRITE |
                      IMX23_GPMI_CTRL0_ADDR_CLE |
                      IMX23_GPMI_CTRL0_XFER_COUNT(1U), &np->cmd_buf[k], 1U);
-  ccw_read_ecc(np, 3U, page_total);
-  ccw_bch_off_wait(np, 4U, page_total);
-  ccw_end(np, 5U);
+  ccw_wait_ready(np, 3U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WAITRDY |
+                             IMX23_GPMI_CTRL0_ADDR_DATA);
+  ccw_read_ecc(np, 4U, page_total);
+  ccw_bch_off_wait(np, 5U, page_total);
+  ccw_end(np, 6U);
 
-  rc = nand_run(np, 6U);
+  rc = nand_run(np, 7U);
   if (rc != IMX23_NAND_OK) {
     return rc;
   }
@@ -643,28 +723,37 @@ int imx23_nand_write_page(IMX23NANDDriver *np, uint32_t page,
   }
 
   naddr = nand_page_addr(np, page, addr);
-  np->cmd_buf[0] = IMX23_NAND_CMD_PAGEPROG;         /* 0x80: serial input  */
+  np->cmd_buf[0] = IMX23_NAND_CMD_SEQIN;
   memcpy(&np->cmd_buf[1], addr, naddr);
   k = 1U + naddr;
-  np->cmd_buf[k] = IMX23_NAND_CMD_PAGEPROG + 0x70U; /* 0x10: prog confirm  */
+  np->cmd_buf[k] = IMX23_NAND_CMD_PAGEPROG;
 
   ccw_cmd(np, 0U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WRITE |
                      IMX23_GPMI_CTRL0_ADDR_CLE |
                      IMX23_GPMI_CTRL0_ADDR_INCREMENT |
                      IMX23_GPMI_CTRL0_XFER_COUNT(k), np->cmd_buf, k);
   ccw_write_ecc(np, 1U, page_total);
-  ccw_cmd(np, 2U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WRITE |
-                     IMX23_GPMI_CTRL0_ADDR_CLE |
-                     IMX23_GPMI_CTRL0_XFER_COUNT(1U), &np->cmd_buf[k], 1U);
-  ccw_bch_off_wait(np, 3U, page_total);
-  ccw_end(np, 4U);
+  ccw_end(np, 2U);
 
-  rc = nand_run(np, 5U);
+  /* Like U-Boot: let the BCH finish before sending PAGEPROG in a new run. */
+  rc = nand_run(np, 3U);
   if (rc != IMX23_NAND_OK) {
     return rc;
   }
   if (!bch_wait_complete()) {
     return IMX23_NAND_ERR_TIMEOUT;
+  }
+
+  ccw_bch_off_wait(np, 0U, page_total);
+  ccw_cmd(np, 1U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WRITE |
+                     IMX23_GPMI_CTRL0_ADDR_CLE |
+                     IMX23_GPMI_CTRL0_XFER_COUNT(1U), &np->cmd_buf[k], 1U);
+  ccw_wait_ready(np, 2U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WAITRDY |
+                             IMX23_GPMI_CTRL0_ADDR_DATA);
+  ccw_end(np, 3U);
+  rc = nand_run(np, 4U);
+  if (rc != IMX23_NAND_OK) {
+    return rc;
   }
 
   /* Program status: 0x70 then read one byte; bit0 set = fail. */
@@ -719,12 +808,12 @@ int imx23_nand_read_page_raw(IMX23NANDDriver *np, uint32_t page,
   ccw_cmd(np, 1U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WRITE |
                      IMX23_GPMI_CTRL0_ADDR_CLE |
                      IMX23_GPMI_CTRL0_XFER_COUNT(1U), &np->cmd_buf[k], 1U);
-  ccw_read_raw(np, 2U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_READ |
+  ccw_wait_ready(np, 2U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WAITRDY |
+                             IMX23_GPMI_CTRL0_ADDR_DATA);
+  ccw_read_raw(np, 3U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_READ |
                        IMX23_GPMI_CTRL0_ADDR_DATA |
                        IMX23_GPMI_CTRL0_XFER_COUNT(page_total),
                np->data_buf, page_total);
-  ccw_wait_ready(np, 3U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WAITRDY |
-                             IMX23_GPMI_CTRL0_ADDR_DATA);
   ccw_end(np, 4U);
 
   rc = nand_run(np, 5U);
@@ -760,15 +849,21 @@ int imx23_nand_write_page_raw(IMX23NANDDriver *np, uint32_t page,
   if (data != NULL) {
     memcpy(np->data_buf, data, g->page_size);
   }
+  else {
+    memset(np->data_buf, 0xFFU, g->page_size);
+  }
   if (oob != NULL) {
     memcpy(&np->data_buf[g->page_size], oob, g->oob_size);
   }
+  else {
+    memset(&np->data_buf[g->page_size], 0xFFU, g->oob_size);
+  }
 
   naddr = nand_page_addr(np, page, addr);
-  np->cmd_buf[0] = IMX23_NAND_CMD_PAGEPROG;
+  np->cmd_buf[0] = IMX23_NAND_CMD_SEQIN;
   memcpy(&np->cmd_buf[1], addr, naddr);
   k = 1U + naddr;
-  np->cmd_buf[k] = IMX23_NAND_CMD_PAGEPROG + 0x70U;
+  np->cmd_buf[k] = IMX23_NAND_CMD_PAGEPROG;
 
   ccw_cmd(np, 0U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WRITE |
                      IMX23_GPMI_CTRL0_ADDR_CLE |
@@ -814,22 +909,22 @@ int imx23_nand_write_page_raw(IMX23NANDDriver *np, uint32_t page,
 }
 
 /**
- * @brief   Raw OOB-only read (NAND READ OOB command 0x50, no ECC).
+ * @brief   Raw read of n bytes starting at a column, no ECC.
  */
-int imx23_nand_read_oob_raw(IMX23NANDDriver *np, uint32_t page, uint8_t *oob) {
+static int nand_read_raw_at(IMX23NANDDriver *np, uint32_t page, uint32_t col,
+                            uint8_t *buf, uint32_t n) {
   imx23_nand_geo_t *g = &np->geo;
   uint8_t addr[5];
   unsigned naddr;
   int rc;
 
-  if (!np->ready || page >= g->pages) {
+  if (page >= g->pages || buf == NULL || n == 0U ||
+      col + n > g->page_size + g->oob_size) {
     return IMX23_NAND_ERR_PARAM;
   }
 
-  /* Column = page_size (start of the spare area). */
   {
-    uint32_t row = page / g->pages_per_block;
-    uint32_t col = g->page_size;
+    uint32_t row = page;
 
     addr[0] = (uint8_t)(col & 0xFFU);
     addr[1] = (uint8_t)((col >> 8) & 0xFFU);
@@ -843,28 +938,49 @@ int imx23_nand_read_oob_raw(IMX23NANDDriver *np, uint32_t page, uint8_t *oob) {
       naddr = 4U;
     }
   }
-  np->cmd_buf[0] = IMX23_NAND_CMD_READOOB;
+  np->cmd_buf[0] = IMX23_NAND_CMD_READ0;
   memcpy(&np->cmd_buf[1], addr, naddr);
+  np->cmd_buf[1U + naddr] = IMX23_NAND_CMD_READ0_CONF;
 
   ccw_cmd(np, 0U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WRITE |
                      IMX23_GPMI_CTRL0_ADDR_CLE |
                      IMX23_GPMI_CTRL0_ADDR_INCREMENT |
                      IMX23_GPMI_CTRL0_XFER_COUNT(1U + naddr),
           np->cmd_buf, 1U + naddr);
-  ccw_read_raw(np, 1U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_READ |
-                       IMX23_GPMI_CTRL0_ADDR_DATA |
-                       IMX23_GPMI_CTRL0_XFER_COUNT(g->oob_size),
-               np->data_buf, g->oob_size);
+  ccw_cmd(np, 1U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WRITE |
+                     IMX23_GPMI_CTRL0_ADDR_CLE |
+                     IMX23_GPMI_CTRL0_XFER_COUNT(1U),
+          &np->cmd_buf[1U + naddr], 1U);
   ccw_wait_ready(np, 2U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_WAITRDY |
                              IMX23_GPMI_CTRL0_ADDR_DATA);
-  ccw_end(np, 3U);
+  ccw_read_raw(np, 3U, ctrl0_base(np) | IMX23_GPMI_CTRL0_CMD_MODE_READ |
+                       IMX23_GPMI_CTRL0_ADDR_DATA |
+                       IMX23_GPMI_CTRL0_XFER_COUNT(n),
+               np->data_buf, n);
+  ccw_end(np, 4U);
 
-  rc = nand_run(np, 4U);
+  rc = nand_run(np, 5U);
   if (rc != IMX23_NAND_OK) {
     return rc;
   }
-  memcpy(oob, np->data_buf, g->oob_size);
+  memcpy(buf, np->data_buf, n);
   return IMX23_NAND_OK;
+}
+
+/**
+ * @brief   Raw OOB-only read, no ECC.
+ */
+static int nand_read_oob_raw(IMX23NANDDriver *np, uint32_t page, uint8_t *oob) {
+
+  return nand_read_raw_at(np, page, np->geo.page_size, oob, np->geo.oob_size);
+}
+
+int imx23_nand_read_oob_raw(IMX23NANDDriver *np, uint32_t page, uint8_t *oob) {
+
+  if (!np->ready) {
+    return IMX23_NAND_ERR_NOT_READY;
+  }
+  return nand_read_oob_raw(np, page, oob);
 }
 
 /**
@@ -933,11 +1049,133 @@ bool imx23_nand_is_bad(IMX23NANDDriver *np, uint32_t block) {
   return bitmapGet(&np->bbt, block) != 0U;
 }
 
-void imx23_nand_mark_bad(IMX23NANDDriver *np, uint32_t block) {
+/**
+ * @brief   Mark a block bad in the RAM BBT only (the logical numbering is
+ *          not changed until the next scan).
+ */
+void imx23_nand_mark_bad_ram(IMX23NANDDriver *np, uint32_t block) {
 
   if (np->ready && block < np->geo.blocks) {
     bitmapSet(&np->bbt, block);
   }
+}
+
+/**
+ * @brief   Mark a block bad in the RAM BBT and in flash.
+ * @details The whole spare area of the BBM page(s) is programmed to zero
+ *          (MLC: last page; SLC: first two pages) with the data area left
+ *          at 0xFF. The BCH layout covers the factory mark column, so a
+ *          lone zero byte could be corrected away; zeroing the whole spare
+ *          area makes the page distinguishable from ordinary BCH pages.
+ *          Failure to persist the mark is returned to the caller; the RAM
+ *          BBT remains marked.
+ */
+int imx23_nand_mark_bad(IMX23NANDDriver *np, uint32_t block) {
+  uint8_t oob[IMX23_NAND_MAX_OOB_SIZE];
+  uint32_t p0, count, i;
+  int rc;
+
+  if (!np->ready || block >= np->geo.blocks) {
+    return IMX23_NAND_ERR_PARAM;
+  }
+  bitmapSet(&np->bbt, block);
+
+  memset(oob, 0x00, np->geo.oob_size);
+  p0 = block * np->geo.pages_per_block;
+  if (np->mlc) {
+    p0 += np->geo.pages_per_block - 1U;
+  }
+  count = np->mlc ? 1U : 2U;
+  for (i = 0U; i < count; i++) {
+    rc = imx23_nand_write_page_raw(np, p0 + i, NULL, oob);
+    if (rc != IMX23_NAND_OK) {
+      return rc;
+    }
+    rc = nand_read_oob_raw(np, p0 + i, oob);
+    if (rc != IMX23_NAND_OK) {
+      return rc;
+    }
+    if (oob[0] == 0xFFU) {
+      return IMX23_NAND_ERR_PROG;
+    }
+    memset(oob, 0x00, np->geo.oob_size);
+  }
+  rc = imx23_nand_read_page(np, p0, np->data_buf, oob, NULL);
+  if (rc != IMX23_NAND_OK && rc != IMX23_NAND_ERR_ECC) {
+    return rc;
+  }
+  if (rc == IMX23_NAND_OK && oob[0] == 0xFFU) {
+    return IMX23_NAND_ERR_PROG;
+  }
+  return IMX23_NAND_OK;
+}
+
+/**
+ * @brief   Erase a block regardless of its bad block mark and re-mark it if
+ *          it turns out to be unusable.
+ * @details The erase also wipes the factory/runtime mark. Every page of the
+ *          erased block is then (full mode only) read raw; more than the
+ *          ECC strength of zero bits in a page, or a failing erase, marks
+ *          the block bad again. Without @p full only the erase status is
+ *          checked. A clean erase alone does not establish block health.
+ *
+ * @param[in] full      also read back every page of the block
+ *
+ * @return  IMX23_NAND_OK if the block is good, IMX23_NAND_ERR_ERASE if it
+ *          was marked bad again, or a controller error.
+ */
+int imx23_nand_scrub_block(IMX23NANDDriver *np, uint32_t block, bool full) {
+  imx23_nand_geo_t *g = &np->geo;
+  uint32_t page_total = g->page_size + g->oob_size;
+  uint32_t p, i;
+  int rc;
+
+  if (!np->ready || block >= g->blocks) {
+    return IMX23_NAND_ERR_PARAM;
+  }
+
+  rc = imx23_nand_erase_block(np, block);
+  if (rc == IMX23_NAND_ERR_ERASE) {
+    rc = imx23_nand_mark_bad(np, block);
+    return rc == IMX23_NAND_OK ? IMX23_NAND_ERR_ERASE : rc;
+  }
+  if (rc != IMX23_NAND_OK) {
+    imx23_nand_mark_bad_ram(np, block);
+    return rc;
+  }
+
+  for (p = 0U; full && p < g->pages_per_block; p++) {
+    uint32_t zeros = 0U;
+
+    rc = imx23_nand_read_page_raw(np, block * g->pages_per_block + p,
+                                  NULL, NULL);
+    if (rc != IMX23_NAND_OK) {
+      int mark_rc = imx23_nand_mark_bad(np, block);
+      if (mark_rc != IMX23_NAND_OK) {
+        return mark_rc;
+      }
+      return rc;
+    }
+    /* Word-wise with an all-0xFF fast path: the caches are off, so a
+       byte loop over the 4 KiB page dominates the scrub time. */
+    for (i = 0U; i + sizeof(uint32_t) <= page_total; i += sizeof(uint32_t)) {
+      uint32_t word;
+
+      memcpy(&word, &np->data_buf[i], sizeof(word));
+      if (word != 0xFFFFFFFFU) {
+        zeros += (uint32_t)__builtin_popcount(~word);
+      }
+    }
+    for (; i < page_total; i++) {
+      zeros += (uint32_t)__builtin_popcount((~np->data_buf[i]) & 0xFFU);
+    }
+    if (zeros > g->ecc_strength) {
+      rc = imx23_nand_mark_bad(np, block);
+      return rc == IMX23_NAND_OK ? IMX23_NAND_ERR_ERASE : rc;
+    }
+  }
+  bitmapClear(&np->bbt, block);
+  return IMX23_NAND_OK;
 }
 
 /*===========================================================================*/
@@ -1026,8 +1264,10 @@ int imx23_nand_lerase(IMX23NANDDriver *np, uint32_t lblock) {
   }
   rc = imx23_nand_erase_block(np, pblock);
   if (rc == IMX23_NAND_ERR_ERASE) {
-    /* Erase failed: mark the block bad in the RAM BBT. */
-    imx23_nand_mark_bad(np, pblock);
+    /* Erase failed: mark the block bad in the RAM BBT only; a persistent
+       mark would renumber the logical blocks under a mounted filesystem at
+       the next boot. */
+    imx23_nand_mark_bad_ram(np, pblock);
   }
   return rc;
 }
