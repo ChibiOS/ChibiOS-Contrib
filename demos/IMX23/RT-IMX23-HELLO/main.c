@@ -1221,6 +1221,25 @@ static void cmd_cp(BaseSequentialStream *chp, int argc, char *argv[]) {
   }
 }
 
+static void cmd_sha256sum(BaseSequentialStream *chp, int argc, char *argv[]) {
+  if (argc != 1) {
+    chprintf(chp, "usage: sha256sum ram:<name>|lfs:<path>\r\n");
+    return;
+  }
+  if (strncmp(argv[0], "ram:", 4U) == 0) {
+    ramfs_sha256sum(chp, NULL, argv[0] + 4, argv[0]);
+  }
+  else if (strncmp(argv[0], "lfs:", 4U) == 0) {
+    if (!nand_lfs.mounted) {
+      chprintf(chp, "sha256sum: LittleFS not mounted\r\n");
+      return;
+    }
+    ramfs_sha256sum(chp, nand_lfs_handle(&nand_lfs), argv[0] + 4, argv[0]);
+  }
+  else {
+    chprintf(chp, "sha256sum: use a ram: or lfs: path\r\n");
+  }
+}
 #endif
 
 /* lfs mount [format] | lfs ls [path] | lfs cat <path> | lfs write <path> <text> |
@@ -1626,6 +1645,7 @@ static const ShellCommand commands[] = {
   { "lfs", cmd_lfs },
 #if defined(BOARD_ENC28J60)
   { "cp", cmd_cp },
+  { "sha256sum", cmd_sha256sum },
   { "encprobe", imx23_enc_cmd_probe },
   { "encarp", imx23_enc_cmd_arp_probe },
   { "encnet", imx23_enc_cmd_start },

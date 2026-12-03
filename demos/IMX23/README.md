@@ -179,7 +179,9 @@ After `lfs mount`, use `cp ram:<name> lfs:<path>` or
 `cp lfs:<path> ram:<name>` for binary copies between the two filesystems.
 RAM names refer to the volume root. Existing destinations are refused unless
 `cp -f` is used; forced copies truncate the destination, which may be lost if
-the copy fails. LittleFS on this NAND is not power-loss safe.
+the copy fails. `sha256sum ram:<name>` and `sha256sum lfs:<path>` calculate
+file checksums (mount LittleFS first). LittleFS on this NAND is not
+power-loss safe.
 FatFs sources are supplied by ChibiOS as `ext/fatfs-0.14b_patched.7z` and
 must be extracted under `ChibiOS/ext/fatfs/` before building this image.
 

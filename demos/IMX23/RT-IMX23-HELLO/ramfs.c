@@ -211,41 +211,100 @@ done:
   chHeapFree(state);
 }
 
-static void ramfs_sha256(BaseSequentialStream *chp, const char *name) {
-  FIL file;
-  mbedtls_sha256_context sha;
-  uint8_t buffer[512], digest[32];
-  UINT n;
-  FRESULT fr, close_rc;
-  int rc;
+static void file_sha256(BaseSequentialStream *chp, lfs_t *lfs, const char *name,
+                        const char *display_name, bool standard_output) {
+  struct sha256_state {
+    union {
+      FIL ram;
+      lfs_file_t lfs;
+    } file;
+    mbedtls_sha256_context sha;
+    uint8_t buffer[512], digest[32];
+  } *state;
+  const char *command = standard_output ? "sha256sum" : "ramfs";
+  int rc, read_rc = 0, close_rc;
   unsigned i;
 
-  fr = f_open(&file, name, FA_READ);
-  if (fr != FR_OK) {
-    chprintf(chp, "ramfs: open %s failed: %d\r\n", name, (int)fr);
+  if (lfs == NULL && !ramfs_ready(chp)) {
     return;
   }
-  mbedtls_sha256_init(&sha);
-  rc = mbedtls_sha256_starts(&sha, 0);
-  while (rc == 0 && (fr = f_read(&file, buffer, sizeof(buffer), &n)) == FR_OK &&
-         n > 0U) {
-    rc = mbedtls_sha256_update(&sha, buffer, (size_t)n);
-  }
-  if (rc == 0 && fr == FR_OK) {
-    rc = mbedtls_sha256_finish(&sha, digest);
-  }
-  mbedtls_sha256_free(&sha);
-  close_rc = f_close(&file);
-  if (rc != 0 || fr != FR_OK || close_rc != FR_OK) {
-    chprintf(chp, "ramfs: sha256 failed: %d (read %d, close %d)\r\n",
-             rc, (int)fr, (int)close_rc);
+  state = chHeapAlloc(NULL, sizeof(*state));
+  if (state == NULL) {
+    chprintf(chp, "%s: out of memory\r\n", command);
     return;
   }
-  chprintf(chp, "SHA256 ");
-  for (i = 0U; i < sizeof(digest); i++) {
-    chprintf(chp, "%02x", (unsigned)digest[i]);
+  if (lfs == NULL) {
+    rc = (int)f_open(&state->file.ram, name, FA_READ);
   }
-  chprintf(chp, "  %s\r\n", name);
+  else {
+    rc = lfs_file_open(lfs, &state->file.lfs, name, LFS_O_RDONLY);
+  }
+  if (rc != 0) {
+    chprintf(chp, "%s: open %s failed: %d\r\n", command, display_name, rc);
+    chHeapFree(state);
+    return;
+  }
+  mbedtls_sha256_init(&state->sha);
+  rc = mbedtls_sha256_starts(&state->sha, 0);
+  while (rc == 0) {
+    size_t count;
+    if (lfs == NULL) {
+      UINT n = 0U;
+      read_rc = (int)f_read(&state->file.ram, state->buffer,
+                            sizeof(state->buffer), &n);
+      count = (size_t)n;
+    }
+    else {
+      lfs_ssize_t n = lfs_file_read(lfs, &state->file.lfs, state->buffer,
+                                    sizeof(state->buffer));
+      read_rc = n < 0 ? (int)n : 0;
+      count = n < 0 ? 0U : (size_t)n;
+    }
+    if (read_rc != 0 || count == 0U) {
+      break;
+    }
+    rc = mbedtls_sha256_update(&state->sha, state->buffer, count);
+  }
+  if (rc == 0 && read_rc == 0) {
+    rc = mbedtls_sha256_finish(&state->sha, state->digest);
+  }
+  mbedtls_sha256_free(&state->sha);
+  close_rc = lfs == NULL ? (int)f_close(&state->file.ram) :
+             lfs_file_close(lfs, &state->file.lfs);
+  if (rc != 0 || read_rc != 0 || close_rc != 0) {
+    chprintf(chp, "%s: sha256 failed: %d (read %d, close %d)\r\n",
+             command, rc, read_rc, close_rc);
+  }
+  else {
+    static const char hex[] = "0123456789abcdef";
+    if (!standard_output) {
+      chprintf(chp, "SHA256 ");
+    }
+    for (i = 0U; i < sizeof(state->digest); i++) {
+      unsigned byte = state->digest[i];
+      if (standard_output) {
+        chprintf(chp, "%c%c", hex[byte >> 4], hex[byte & 15U]);
+      }
+      else {
+        chprintf(chp, "%02x", byte);
+      }
+    }
+    chprintf(chp, "  %s\r\n", display_name);
+  }
+  chHeapFree(state);
+}
+
+static void ramfs_sha256(BaseSequentialStream *chp, const char *name) {
+  file_sha256(chp, NULL, name, name, false);
+}
+
+void ramfs_sha256sum(BaseSequentialStream *chp, lfs_t *lfs, const char *name,
+                     const char *display_name) {
+  if ((lfs == NULL && !ramfs_name_valid(name)) || name[0] == '\0') {
+    chprintf(chp, "sha256sum: invalid file name\r\n");
+    return;
+  }
+  file_sha256(chp, lfs, name, display_name, true);
 }
 
 static FIL reader_file;
