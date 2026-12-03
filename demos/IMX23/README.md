@@ -50,6 +50,12 @@ OCRAM (32KB at 0x0) is a second linker region (`ram1`) for vectors/stacks.
 
 ## Build
 
+Extract the supplied `ChibiOS/ext/lwip-2.1.2.7z` archive into `ChibiOS/ext/`
+before building. The demo uses its local
+`RT-IMX23-HELLO/net/altcp_tls_mbedtls_compat.c` in place of lwIP 2.1.2's
+TLS adapter for mbedTLS 3.x compatibility; no patch to the extracted lwIP
+tree is needed. Keep this adapter in sync when upgrading lwIP.
+
 ```sh
 export PATH=/opt/arm-gnu-toolchain-12.3.rel1-x86_64-arm-none-eabi/bin:$PATH
 cd ChibiOS-Contrib/demos/IMX23/RT-IMX23-HELLO

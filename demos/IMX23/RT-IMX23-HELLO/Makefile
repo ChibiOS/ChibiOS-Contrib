@@ -96,10 +96,13 @@ include $(CHIBIOS)/os/various/newlib_bindings/newlib.mk
 include $(CHIBIOS_CONTRIB)/os/various/devices_lib/usb_net/usb_net.mk
 
 # lwIP (TCP/IP stack): TFTP server app + altcp_tls via mbedTLS (HTTPS),
-# SNTP client (ntp cmd). slipif.c comes with NETIFFILES.
+# SNTP client (ntp cmd). Use the demo-local mbedTLS 3.x compatible adapter.
 USE_LWIP := yes
-LWSRC_EXTRAS = $(TFTPFILES) $(MBEDTLS_FILES) $(SNTPFILES)
+LWSRC_EXTRAS = $(TFTPFILES) \
+               $(filter-out $(LWIPDIR)/apps/altcp_tls/altcp_tls_mbedtls.c,$(MBEDTLS_FILES)) \
+               $(SNTPFILES) net/altcp_tls_mbedtls_compat.c
 include $(CHIBIOS)/os/various/lwip_bindings/lwip.mk
+ALLINC += $(LWIPDIR)/apps/altcp_tls
 # mbedTLS (TLS for the HTTPS server). Our mbedtls/*.h shims (in the project
 # dir, on the include path via -I.) cover the headers lwIP 2.1.2 expects
 # from mbedTLS 2.x but 3.x removed (certs.h, net.h, ssl_internal.h).
