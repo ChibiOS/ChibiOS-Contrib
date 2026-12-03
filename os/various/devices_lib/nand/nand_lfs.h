@@ -73,6 +73,7 @@ typedef struct {
 typedef struct {
   const nand_lfs_bd_t *bd;          /**< backing block device ops      */
   uint32_t          base_lblock;   /**< first logical block of volume */
+  bool              dist3;        /**< use dist3 group-zero pages    */
   lfs_t             lfs;           /**< littlefs state                */
   struct lfs_config cfg;           /**< littlefs config               */
   bool              mounted;
@@ -94,6 +95,11 @@ extern "C" {
   int   nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
                        uint32_t base_lblock, uint32_t block_count,
                        bool format_on_fail);
+  /* Use only with NAND known to support dist3 and skipped-page programming.
+     This changes the on-flash layout and does not enforce program order. */
+  int   nand_lfs_mount_dist3(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
+                             uint32_t base_lblock, uint32_t block_count,
+                             bool format_on_fail);
   int   nand_lfs_unmount(nand_lfs_t *nl);
   lfs_t *nand_lfs_handle(nand_lfs_t *nl);
 #ifdef __cplusplus

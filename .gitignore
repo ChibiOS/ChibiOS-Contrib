@@ -36,6 +36,8 @@ build
 /testhal/GDB/test_gdb_peer
 /testhal/IMX23/NAND/test_dma
 /testhal/IMX23/NAND/test_lfs_integration
+/testhal/IMX23/NAND/test_lfs_integration_dist3
+/testhal/IMX23/NAND/test_lfs_integration_mlc
 /testhal/IMX23/NAND/test_nand
 /testhal/IMX23/NAND/test_nand_lfs
 /testhal/IMX23/USB/test_rndis

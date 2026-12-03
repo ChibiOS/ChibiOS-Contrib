@@ -365,3 +365,10 @@ The adapter accepts an explicit logical block count; this demo still assigns
 the entire area after the boot reserve to LittleFS.
 An explicit `lfs mount format` only formats after a corruption result, not
 after an I/O error.
+
+On the EVK's K9LBG08U0D, LittleFS uses the Linux `dist3` group-zero page
+mapping, exposing half of each physical erase block. This changes the on-flash
+layout; existing volumes using the previous mapping are incompatible. **This
+mapping does not match the chip's paired-page table:** a power interruption can
+corrupt previously written pages. Page skipping and retry after interruption
+are also not validated. Do not rely on this mode for persistent data.

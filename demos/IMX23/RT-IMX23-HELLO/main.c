@@ -1201,7 +1201,10 @@ static void cmd_lfs(BaseSequentialStream *chp, int argc, char *argv[]) {
   }
 
   if (strcmp(argv[0], "mount") == 0) {
+    static const uint8_t evk_nand_id[] = {0xecU, 0xd7U, 0xd5U,
+                                          0x29U, 0x38U, 0x41U};
     bool format = (argc >= 2U && strcmp(argv[1], "format") == 0);
+    const imx23_nand_geo_t *g;
     uint32_t base, blocks;
 
     rc = nand_ensure();
@@ -1215,7 +1218,16 @@ static void cmd_lfs(BaseSequentialStream *chp, int argc, char *argv[]) {
       chprintf(chp, "lfs mount: no blocks after boot reserve\r\n");
       return;
     }
-    rc = nand_lfs_mount(&nand_lfs, &nand_bd, base, blocks - base, format);
+    g = imx23_nand_geo(&IMX23NAND1);
+    if (g->id_len >= sizeof(evk_nand_id) &&
+        memcmp(g->id, evk_nand_id, sizeof(evk_nand_id)) == 0) {
+      chprintf(chp, "WARNING: dist3 does not match this NAND's page pairs; power loss can corrupt data\r\n");
+      rc = nand_lfs_mount_dist3(&nand_lfs, &nand_bd, base, blocks - base,
+                                format);
+    }
+    else {
+      rc = nand_lfs_mount(&nand_lfs, &nand_bd, base, blocks - base, format);
+    }
     chprintf(chp, "lfs mount: %s (%d)\r\n",
              rc == LFS_ERR_OK ? "OK" : "FAILED", rc);
     return;
@@ -1577,6 +1589,7 @@ static const ShellCommand commands[] = {
   { "adc", cmd_adc },
   { "nandprobe", cmd_nandprobe },
   { "nand", cmd_nand },
+  { "lfs", cmd_lfs },
 #if defined(BOARD_ENC28J60)
   { "encprobe", imx23_enc_cmd_probe },
   { "encarp", imx23_enc_cmd_arp_probe },

@@ -97,17 +97,44 @@ uint32_t lfs_crc(uint32_t crc, const void *buffer, size_t size) {
   return crc;
 }
 
+static uint32_t dist3_page(uint32_t page) {
+
+  return page == 0U ? 0U : 2U * page - 1U;
+}
+
 static int lfs_nand_read(const struct lfs_config *c, lfs_block_t block,
                          lfs_off_t off, void *buffer, lfs_size_t size) {
   nand_lfs_t *nl = (nand_lfs_t *)c->context;
+  uint8_t *p = (uint8_t *)buffer;
 
   if (block >= c->block_count || off > c->block_size ||
       size > c->block_size - off) {
     return LFS_ERR_INVAL;
   }
-  if (nl->bd->lread(nl->bd->ctx, nl->base_lblock + block, off, buffer, size)
-      != 0) {
-    return LFS_ERR_IO;
+  if (!nl->dist3) {
+    if (nl->bd->lread(nl->bd->ctx, nl->base_lblock + block, off, buffer, size)
+        != 0) {
+      return LFS_ERR_IO;
+    }
+    return 0;
+  }
+  while (size > 0U) {
+    uint32_t page_size = nl->bd->page_size;
+    uint32_t page = off / page_size;
+    uint32_t page_off = off % page_size;
+    uint32_t len = page_size - page_off;
+    uint32_t physical_page = dist3_page(page);
+
+    if (len > size) {
+      len = size;
+    }
+    if (nl->bd->lread(nl->bd->ctx, nl->base_lblock + block,
+                      physical_page * page_size + page_off, p, len) != 0) {
+      return LFS_ERR_IO;
+    }
+    off += len;
+    size -= len;
+    p += len;
   }
   return 0;
 }
@@ -131,6 +158,9 @@ static int lfs_nand_prog(const struct lfs_config *c, lfs_block_t block,
     uint32_t page = (uint32_t)(o / page_size);
     uint32_t len  = page_size;
 
+    if (nl->dist3) {
+      page = dist3_page(page);
+    }
     if (len > s) {
       len = s;
     }
@@ -177,15 +207,22 @@ static int lfs_nand_sync(const struct lfs_config *c) {
  *
  * @return  0 on success, littlefs error code otherwise.
  */
-int nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
-                   uint32_t base_lblock, uint32_t block_count,
-                   bool format_on_fail) {
+static int nand_lfs_mount_mode(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
+                               uint32_t base_lblock, uint32_t block_count,
+                               bool format_on_fail, bool dist3) {
   uint32_t lblocks;
   int rc;
 
-  osalDbgCheck(nl != NULL && bd != NULL);
-  osalDbgCheck(bd->page_size > 0U && bd->page_size <= NAND_CHIP_MAX_PAGE_SIZE);
-  osalDbgCheck(bd->block_size > 0U && bd->block_size % bd->page_size == 0U);
+  if (nl == NULL || bd == NULL || bd->page_size == 0U ||
+      bd->page_size > NAND_CHIP_MAX_PAGE_SIZE || bd->block_size == 0U ||
+      bd->block_size % bd->page_size != 0U || bd->lblocks == NULL ||
+      bd->lread == NULL || bd->lwrite_page == NULL || bd->lerase == NULL) {
+    return LFS_ERR_INVAL;
+  }
+  if (dist3 && (bd->block_size / bd->page_size < 2U ||
+                (bd->block_size / bd->page_size) % 2U != 0U)) {
+    return LFS_ERR_INVAL;
+  }
   lblocks = bd->lblocks(bd->ctx);
   if (base_lblock >= lblocks || block_count == 0U ||
       block_count > lblocks - base_lblock) {
@@ -195,11 +232,12 @@ int nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
   memset(nl, 0, sizeof(*nl));
   nl->bd = bd;
   nl->base_lblock = base_lblock;
+  nl->dist3 = dist3;
 
   nl->cfg.context         = nl;
   nl->cfg.read_size       = bd->page_size;
   nl->cfg.prog_size       = bd->page_size;
-  nl->cfg.block_size      = bd->block_size;
+  nl->cfg.block_size      = dist3 ? bd->block_size / 2U : bd->block_size;
   nl->cfg.block_count     = block_count;
   nl->cfg.block_cycles    = 500;
   nl->cfg.cache_size      = bd->page_size;
@@ -223,6 +261,22 @@ int nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
     nl->mounted = true;
   }
   return rc;
+}
+
+int nand_lfs_mount(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
+                   uint32_t base_lblock, uint32_t block_count,
+                   bool format_on_fail) {
+
+  return nand_lfs_mount_mode(nl, bd, base_lblock, block_count, format_on_fail,
+                             false);
+}
+
+int nand_lfs_mount_dist3(nand_lfs_t *nl, const nand_lfs_bd_t *bd,
+                         uint32_t base_lblock, uint32_t block_count,
+                         bool format_on_fail) {
+
+  return nand_lfs_mount_mode(nl, bd, base_lblock, block_count, format_on_fail,
+                             true);
 }
 
 int nand_lfs_unmount(nand_lfs_t *nl) {

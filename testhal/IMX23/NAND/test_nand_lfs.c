@@ -7,6 +7,11 @@ static unsigned mounts;
 static unsigned formats;
 static uint32_t accessed_block;
 static unsigned accesses;
+static uint32_t read_offsets[4];
+static uint32_t read_lengths[4];
+static unsigned reads;
+static unsigned fail_read;
+static uint32_t written_page;
 
 void *chHeapAlloc(void *heap, size_t size) {
   (void)heap;
@@ -45,20 +50,24 @@ static uint32_t blocks(void *ctx) {
 static int read_block(void *ctx, uint32_t block, uint32_t off,
                       uint8_t *buffer, uint32_t len) {
   (void)ctx;
-  (void)off;
   (void)buffer;
-  (void)len;
+  assert(reads < 4U);
+  read_offsets[reads] = off;
+  read_lengths[reads++] = len;
   accessed_block = block;
   accesses++;
+  if (reads == fail_read) {
+    return -1;
+  }
   return 0;
 }
 
 static int write_page(void *ctx, uint32_t block, uint32_t page,
                       const uint8_t *buffer, uint32_t len) {
   (void)ctx;
-  (void)page;
   (void)buffer;
   (void)len;
+  written_page = page;
   accessed_block = block;
   accesses++;
   return 0;
@@ -109,5 +118,36 @@ int main(void) {
   assert(nand_lfs_mount(&nl, &bd, 2U, 0U, true) == LFS_ERR_INVAL);
   assert(nand_lfs_mount(&nl, &bd, 17U, UINT32_MAX, true) == LFS_ERR_INVAL);
   assert(formats == 1U);
+
+  {
+    nand_lfs_bd_t mlc_bd = bd;
+    mlc_bd.block_size = 512U * 128U;
+    assert(nand_lfs_mount_dist3(&nl, &mlc_bd, 2U, 5U, false) == 0);
+    assert(nl.cfg.block_size == 512U * 64U);
+    assert(nl.cfg.prog(&nl.cfg, 0U, 0U, buffer, sizeof(buffer)) == 0);
+    assert(written_page == 0U);
+    assert(nl.cfg.prog(&nl.cfg, 0U, 512U, buffer, sizeof(buffer)) == 0);
+    assert(written_page == 1U);
+    assert(nl.cfg.prog(&nl.cfg, 0U, 2U * 512U, buffer, sizeof(buffer)) == 0);
+    assert(written_page == 3U);
+    assert(nl.cfg.prog(&nl.cfg, 0U, 63U * 512U, buffer, sizeof(buffer)) == 0);
+    assert(written_page == 125U);
+    assert(nl.cfg.prog(&nl.cfg, 0U, 64U * 512U, buffer, sizeof(buffer)) ==
+           LFS_ERR_INVAL);
+    reads = 0U;
+    assert(nl.cfg.read(&nl.cfg, 4U, 2U * 512U - 10U, buffer, 20U) == 0);
+    assert(accessed_block == 6U && reads == 2U);
+    assert(read_offsets[0] == 2U * 512U - 10U && read_lengths[0] == 10U);
+    assert(read_offsets[1] == 3U * 512U && read_lengths[1] == 10U);
+    reads = 0U;
+    fail_read = 2U;
+    assert(nl.cfg.read(&nl.cfg, 0U, 2U * 512U - 10U, buffer, 20U) ==
+           LFS_ERR_IO);
+    fail_read = 0U;
+    assert(nand_lfs_unmount(&nl) == 0);
+    mlc_bd.block_size = 512U * 7U;
+    assert(nand_lfs_mount_dist3(&nl, &mlc_bd, 2U, 5U, false) ==
+           LFS_ERR_INVAL);
+  }
   return 0;
 }

@@ -22,11 +22,22 @@ work complete.
   controller errors and make LittleFS relocate blocks, alongside stable mapping
   or a persistent remap.
 - [ ] **nand-mlc-slc-mode:** Investigate pseudo-SLC for non-boot data only,
-  using lower pages or paired erase blocks to avoid power-cut corruption. Obtain
-  the K9LBG08 pairing table; Linux uses `mtd_pairing_scheme`. Keep boot blocks
+  using unpaired pages or redundant erase blocks to avoid power-cut corruption.
+  The preliminary K9LBG08U0D datasheet's paired-page table differs from the
+  local Linux Samsung `dist3` mapping: for example, pages 1 and 5 are a pair
+  on this device but both are used by Linux's group zero. Investigate using
+  the first page from each device pair (64 pages per physical block); verify
+  whether skipping paired pages is allowed before enabling it. Keep boot blocks
   in plain MLC and account for stable numbering after the boot reserve.
-- [ ] **nand-mlc-prog-order:** Verify LittleFS writes pages sequentially within
-  each block, or enforce this in the adapter.
+- [ ] **nand-mlc-prog-order:** Enforce the verified K9LBG08 programming rules
+  across resets as part of the persistent remap. The preliminary K9LBG08U0D
+  datasheet requires sequential addressing and at most one program per page
+  between erases; it also warns that an aborted program can damage its paired
+  page. A host test using consecutive pages passes normal LittleFS workloads,
+  but a simulated interrupted program with no visible bit changes makes
+  LittleFS retry that page after remount. The test's no-visible-change model
+  is conservative and does not model paired-page damage. A RAM-only counter
+  or erased-page scan cannot resolve the ambiguous page after a reset.
 - [ ] **nand-thread-safety:** Protect shared NAND driver and adapter buffers
   with a mutex and enable `LFS_THREADSAFE`; shell NAND operations can race
   LittleFS.
@@ -48,7 +59,24 @@ work complete.
   bounded metadata and spares, redundant checksummed power-loss-safe commits,
   recovery, fixed LittleFS superblocks and MLC constraints. Formatting existing
   NAND is permitted; preserve the boot region and avoid unnecessary erasure of
-  known bad blocks.
+  known bad blocks. Candidate: map stable LittleFS blocks to physical blocks,
+  persist an intent before programming or erasing, and relocate ambiguous
+  blocks to erased spares on recovery before allowing further writes. Do not
+  assume prior pages in that block survive: an aborted program can damage a
+  paired page, so protect those pages before programming. Publish replacement
+  mappings only after copied data is durable; recover interrupted
+  relocation and garbage collection without recycling live blocks. Reserve and
+  protect metadata outside the physical boot area, fail closed on missing or
+  ambiguous metadata or exhausted spares, and initialize only on explicit
+  request. Metadata writes themselves must survive interrupted programs and
+  paired-page disturbance; never assume an apparently erased page was not
+  attempted. Verify page-skipping and interrupted-erase behavior before
+  selecting the journal format or treating pseudo-SLC as safe.
+- [ ] **linux-mlc-pairing:** For the EVK's K9LBG08U0D, replace the local
+  Linux `dist3` pairing selection with a device-specific scheme after verifying
+  page skipping. The mapping changes the on-flash layout: back up and migrate
+  existing `slc-mode` volumes explicitly; do not reinterpret them in place or
+  change the ROM boot area.
 - [ ] **remap-implement:** Implement the approved remap design and integrate it
   with NAND/LittleFS. Fresh-volume initialization must be explicit. Depends on
   `remap-design`.
