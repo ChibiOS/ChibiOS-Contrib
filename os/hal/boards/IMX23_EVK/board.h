@@ -21,7 +21,7 @@
  * Board identifier.
  */
 #define BOARD_IMX23_EVK
-#define BOARD_NAME              "NXP i.MX23 EVK (128MB SDRAM, 4.3in 800x480 LCD)"
+#define BOARD_NAME              "NXP i.MX23 EVK (128MB SDRAM)"
 
 /*
  * SDRAM size: 128MB. Single knob sizing the ChibiOS memory map; the linker
@@ -36,30 +36,29 @@
 #define IMX23_CPU_HZ            454000000
 
 /*
- * LCD panel on the EVK: Seiko 4.3" WVGA, 800x480, 24-bit RGB, timings from
- * U-Boot drivers/video/mxsfb.c. Framebuffer is RGB565 by default.
+ * Test the 480x272 panel timings from the local U-Boot configuration.
+ * The upstream EVK device tree describes an 800x480 Seiko panel instead.
  */
-#define IMX23_LCD_WIDTH         800
-#define IMX23_LCD_HEIGHT        480
-#define IMX23_LCD_HSYNC         1
-#define IMX23_LCD_HBP           46
-#define IMX23_LCD_HFP           210
-#define IMX23_LCD_VSYNC         1
-#define IMX23_LCD_VBP           23
-#define IMX23_LCD_VFP           22
-/* Dot clock: 30MHz typ for 800x480@60 (pixel clock ~30MHz). */
-#define IMX23_LCD_PIXCLK_HZ     30000000
-/* Seiko 4.3in panel on the EVK: DE high active, HSYNC/VSYNC low, DOTCLK
-   samples on the falling edge. */
-#define IMX23_LCD_FLAGS         0x04U  /* MXS_LCDIF_FLAG_DE_HIGH, see devices_lib/display/mxs_lcdif.h */
+#define IMX23_LCD_WIDTH         480
+#define IMX23_LCD_HEIGHT        272
+#define IMX23_LCD_HSYNC         41
+#define IMX23_LCD_HBP           2
+#define IMX23_LCD_HFP           2
+#define IMX23_LCD_VSYNC         10
+#define IMX23_LCD_VBP           2
+#define IMX23_LCD_VFP           2
+#define IMX23_LCD_PIXCLK_HZ     9000000
+/* DE high active, HSYNC/VSYNC low, DOTCLK samples on the falling edge. */
+#define IMX23_LCD_FLAGS         0x04U  /* MXS_LCDIF_FLAG_DE_HIGH */
 
 /* 4-wire resistive touch on the LRADC (imx23-evk.dts: 4 wires). Sense
-   pads and raw calibration range for the 800x480 panel - verify on the
+   pads and raw calibration range for the panel - verify on the
    actual board with the "adc" shell command and adjust here. */
-#define BOARD_TOUCH_X_SENSE     1U      /* LRADC pad sensing the X plate   */
-#define BOARD_TOUCH_Y_SENSE     0U      /* LRADC pad sensing the Y plate   */
-#define BOARD_TOUCH_RAW_MIN     0x2000U /* raw ADC at screen origin        */
-#define BOARD_TOUCH_RAW_MAX     0x3A000U/* raw ADC at far edge             */
+#define BOARD_TOUCH_X_SENSE     4U      /* XM, sensed for Y coordinate    */
+#define BOARD_TOUCH_Y_SENSE     3U      /* YP, sensed for X coordinate    */
+#define BOARD_TOUCH_RAW_MIN     0U      /* uncalibrated                    */
+#define BOARD_TOUCH_RAW_MAX     4095U   /* uncalibrated                    */
+#define BOARD_TOUCH_INVERT_Y    true    /* observed on the connected panel */
 
 /* Optional 4x4 matrix keypad (see devices_lib/keypad/readme.md):
    rows on GPIO bank1 pins 0-3, columns on LRADC pads 4-7. */
@@ -91,6 +90,12 @@
 #define BOARD_LED_PORT          GPIOB
 #define BOARD_LED_PAD           30U
 #define BOARD_LED2_PAD          29U
+
+/* LCD 3.3V enable and backlight control, active high. */
+#define BOARD_LCD_POWER_PORT    GPIOB
+#define BOARD_LCD_POWER_PAD     18U
+#define BOARD_BACKLIGHT_PORT    GPIOB
+#define BOARD_BACKLIGHT_PAD     28U
 
 /* DUART (PL011) console: PWM0/PWM1 pads, function 2 (bank 1, pins 26/27). */
 #define BOARD_DUART_RX_BANK     1U

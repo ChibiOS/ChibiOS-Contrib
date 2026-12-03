@@ -133,7 +133,7 @@ extern const PALConfig pal_default_config;
 extern "C" {
 #endif
   void _pal_lld_init(const PALConfig *config);
-  void pal_lld_setpadmode(uint32_t port, uint32_t pad, uint32_t mode);
+  void _pal_lld_setpadmode(uint32_t port, uint32_t pad, uint32_t mode);
   void imx23_iomux_set_pad(uint32_t bank, uint32_t pin, uint32_t func,
                            uint32_t drive);
 #ifdef __cplusplus
@@ -141,6 +141,18 @@ extern "C" {
 #endif
 
 #define pal_lld_init(config)    _pal_lld_init(config)
+#define pal_lld_readport(port)       IMX23_REG(IMX23_PINCTRL_DIN(port))
+#define pal_lld_readlatch(port)      IMX23_REG(IMX23_PINCTRL_DOUT(port))
+#define pal_lld_writeport(port, bits) \
+  (IMX23_REG(IMX23_PINCTRL_DOUT(port)) = (uint32_t)(bits))
+#define pal_lld_setport(port, bits) \
+  (IMX23_REG(IMX23_PINCTRL_DOUT(port) + 4U) = (uint32_t)(bits))
+#define pal_lld_clearport(port, bits) \
+  (IMX23_REG(IMX23_PINCTRL_DOUT(port) + 8U) = (uint32_t)(bits))
+#define pal_lld_toggleport(port, bits) \
+  (IMX23_REG(IMX23_PINCTRL_DOUT(port) + 12U) = (uint32_t)(bits))
+#define pal_lld_setpadmode(port, pad, mode) \
+  _pal_lld_setpadmode(port, pad, mode)
 
 /*===========================================================================*/
 /* Driver inline functions.                                                  */
@@ -149,7 +161,7 @@ extern "C" {
 /**
  * @brief   Reads a pad state.
  */
-static inline uint32_t pal_lld_readpad(uint32_t port, uint32_t pad) {
+static inline uint32_t _pal_lld_readpad(uint32_t port, uint32_t pad) {
 
   return (IMX23_REG(IMX23_PINCTRL_DIN(port)) >> pad) & 1U;
 }
@@ -157,7 +169,7 @@ static inline uint32_t pal_lld_readpad(uint32_t port, uint32_t pad) {
 /**
  * @brief   Sets a pad to a logic high state.
  */
-static inline void pal_lld_setpad(uint32_t port, uint32_t pad) {
+static inline void _pal_lld_setpad(uint32_t port, uint32_t pad) {
 
   IMX23_REG(IMX23_PINCTRL_DOUT(port) + 4U) = 1U << pad;
 }
@@ -165,7 +177,7 @@ static inline void pal_lld_setpad(uint32_t port, uint32_t pad) {
 /**
  * @brief   Clears a pad to a logic low state.
  */
-static inline void pal_lld_clearpad(uint32_t port, uint32_t pad) {
+static inline void _pal_lld_clearpad(uint32_t port, uint32_t pad) {
 
   IMX23_REG(IMX23_PINCTRL_DOUT(port) + 8U) = 1U << pad;
 }
@@ -173,7 +185,7 @@ static inline void pal_lld_clearpad(uint32_t port, uint32_t pad) {
 /**
  * @brief   Toggles a pad state.
  */
-static inline void pal_lld_togglepad(uint32_t port, uint32_t pad) {
+static inline void _pal_lld_togglepad(uint32_t port, uint32_t pad) {
 
   IMX23_REG(IMX23_PINCTRL_DOUT(port) + 12U) = 1U << pad;
 }
@@ -181,42 +193,54 @@ static inline void pal_lld_togglepad(uint32_t port, uint32_t pad) {
 /**
  * @brief   Reads a group of bits.
  */
-static inline uint32_t pal_lld_readgroup(uint32_t port, uint32_t mask, uint32_t offset) {
+static inline uint32_t _pal_lld_readgroup(uint32_t port, uint32_t mask, uint32_t offset) {
 
-  return (IMX23_REG(IMX23_PINCTRL_DIN(port)) & mask) >> offset;
+  return (IMX23_REG(IMX23_PINCTRL_DIN(port)) >> offset) & mask;
 }
 
 /**
  * @brief   Writes a group of bits.
  */
-static inline void pal_lld_writegroup(uint32_t port, uint32_t mask, uint32_t offset, uint32_t bits) {
-  uint32_t value = (bits << offset) & mask;
+static inline void _pal_lld_writegroup(uint32_t port, uint32_t mask, uint32_t offset, uint32_t bits) {
+  uint32_t shifted_mask = mask << offset;
+  uint32_t value = (bits & mask) << offset;
 
   IMX23_REG(IMX23_PINCTRL_DOUT(port) + 4U) = value;         /* set   */
-  IMX23_REG(IMX23_PINCTRL_DOUT(port) + 8U) = mask & ~value;  /* clear */
+  IMX23_REG(IMX23_PINCTRL_DOUT(port) + 8U) = shifted_mask & ~value; /* clear */
 }
 
 /**
  * @brief   Pads group mode setting.
  */
-static inline void pal_lld_setgroupmode(uint32_t port, uint32_t mask, uint32_t offset, uint32_t mode) {
+static inline void _pal_lld_setgroupmode(uint32_t port, uint32_t mask, uint32_t offset, uint32_t mode) {
   uint32_t p = offset;
 
   while (mask != 0U) {
     if (mask & 1U) {
-      pal_lld_setpadmode(port, p, mode);
+      _pal_lld_setpadmode(port, p, mode);
     }
     mask >>= 1U;
     p++;
   }
 }
 
+#define pal_lld_readpad(port, pad)          _pal_lld_readpad(port, pad)
+#define pal_lld_setpad(port, pad)           _pal_lld_setpad(port, pad)
+#define pal_lld_clearpad(port, pad)         _pal_lld_clearpad(port, pad)
+#define pal_lld_togglepad(port, pad)        _pal_lld_togglepad(port, pad)
+#define pal_lld_readgroup(port, mask, offset) \
+  _pal_lld_readgroup(port, mask, offset)
+#define pal_lld_writegroup(port, mask, offset, bits) \
+  _pal_lld_writegroup(port, mask, offset, bits)
+#define pal_lld_setgroupmode(port, mask, offset, mode) \
+  _pal_lld_setgroupmode(port, mask, offset, mode)
 #define pal_lld_writepad(port, pad, bit)                                    \
   do {                                                                      \
     if (bit) pal_lld_setpad(port, pad); else pal_lld_clearpad(port, pad);   \
   } while (0)
 
-#define pal_lld_readpadlatch(port, pad)    pal_lld_readpad(port, pad)
+#define pal_lld_readpadlatch(port, pad) \
+  ((IMX23_REG(IMX23_PINCTRL_DOUT(port)) >> (pad)) & 1U)
 
 #endif /* HAL_USE_PAL == TRUE */
 

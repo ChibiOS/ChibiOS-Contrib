@@ -132,7 +132,7 @@ void _pal_lld_init(const PALConfig *config) {
  *
  * @notapi
  */
-void pal_lld_setpadmode(uint32_t port, uint32_t pad, uint32_t mode) {
+void _pal_lld_setpadmode(uint32_t port, uint32_t pad, uint32_t mode) {
   volatile uint32_t *muxsel = (volatile uint32_t *)(uintptr_t)
       IMX23_PINCTRL_MUXSEL(port, pad);
   uint32_t shift = IMX23_PINCTRL_MUXSEL_SHIFT(pad);
