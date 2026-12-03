@@ -175,6 +175,11 @@ The SHA-256 is printed after a download; compare it with a trusted host-side
 checksum before using a file. Timeout and retransmission recovery remain
 unvalidated on hardware.
 Neither the RAM filesystem nor the download command writes NAND.
+After `lfs mount`, use `cp ram:<name> lfs:<path>` or
+`cp lfs:<path> ram:<name>` for binary copies between the two filesystems.
+RAM names refer to the volume root. Existing destinations are refused unless
+`cp -f` is used; forced copies truncate the destination, which may be lost if
+the copy fails. LittleFS on this NAND is not power-loss safe.
 FatFs sources are supplied by ChibiOS as `ext/fatfs-0.14b_patched.7z` and
 must be extracted under `ChibiOS/ext/fatfs/` before building this image.
 

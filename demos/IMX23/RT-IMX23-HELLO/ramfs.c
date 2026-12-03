@@ -74,6 +74,143 @@ static bool ramfs_name_valid(const char *name) {
          strchr(name, ':') == NULL && strlen(name) <= FF_MAX_LFN;
 }
 
+void ramfs_copy_lfs(BaseSequentialStream *chp, lfs_t *lfs, bool ram_to_lfs,
+                    const char *ram_name, const char *lfs_name, bool force) {
+  struct copy_state {
+    FIL ram_file;
+    lfs_file_t lfs_file;
+    uint8_t buffer[512];
+  } *state;
+  bool ram_open = false, lfs_open = false, destination_open = false;
+  bool success = false;
+  FRESULT fr;
+  int rc;
+  uint32_t total = 0U;
+
+  if (!ramfs_name_valid(ram_name) || lfs_name[0] == '\0') {
+    chprintf(chp, "cp: invalid file name\r\n");
+    return;
+  }
+  if (!ramfs_ready(chp)) {
+    return;
+  }
+  state = chHeapAlloc(NULL, sizeof(*state));
+  if (state == NULL) {
+    chprintf(chp, "cp: out of memory\r\n");
+    return;
+  }
+
+  if (ram_to_lfs) {
+    fr = f_open(&state->ram_file, ram_name, FA_READ);
+    if (fr != FR_OK) {
+      chprintf(chp, "cp: RAM source open failed: %d\r\n", (int)fr);
+      goto done;
+    }
+    ram_open = true;
+    rc = lfs_file_open(lfs, &state->lfs_file, lfs_name,
+                       LFS_O_WRONLY | LFS_O_CREAT |
+                       (force ? LFS_O_TRUNC : LFS_O_EXCL));
+    if (rc != LFS_ERR_OK) {
+      chprintf(chp, "cp: LittleFS destination open failed: %d\r\n", rc);
+      goto done;
+    }
+    lfs_open = true;
+  }
+  else {
+    rc = lfs_file_open(lfs, &state->lfs_file, lfs_name, LFS_O_RDONLY);
+    if (rc != LFS_ERR_OK) {
+      chprintf(chp, "cp: LittleFS source open failed: %d\r\n", rc);
+      goto done;
+    }
+    lfs_open = true;
+    fr = f_open(&state->ram_file, ram_name,
+                FA_WRITE | (force ? FA_CREATE_ALWAYS : FA_CREATE_NEW));
+    if (fr != FR_OK) {
+      chprintf(chp, "cp: RAM destination open failed: %d\r\n", (int)fr);
+      goto done;
+    }
+    ram_open = true;
+  }
+  destination_open = true;
+
+  for (;;) {
+    lfs_ssize_t n;
+    UINT count;
+
+    if (ram_to_lfs) {
+      fr = f_read(&state->ram_file, state->buffer, sizeof(state->buffer),
+                  &count);
+      if (fr != FR_OK) {
+        chprintf(chp, "cp: RAM read failed: %d\r\n", (int)fr);
+        goto done;
+      }
+      if (count == 0U) {
+        break;
+      }
+      n = lfs_file_write(lfs, &state->lfs_file, state->buffer, count);
+      if (n != (lfs_ssize_t)count) {
+        chprintf(chp, "cp: LittleFS write failed: %ld (%u bytes requested)\r\n",
+                 (long)n, (unsigned)count);
+        goto done;
+      }
+      total += count;
+    }
+    else {
+      n = lfs_file_read(lfs, &state->lfs_file, state->buffer,
+                        sizeof(state->buffer));
+      if (n < 0) {
+        chprintf(chp, "cp: LittleFS read failed: %ld\r\n", (long)n);
+        goto done;
+      }
+      if (n == 0) {
+        break;
+      }
+      fr = f_write(&state->ram_file, state->buffer, (UINT)n, &count);
+      if (fr != FR_OK || count != (UINT)n) {
+        chprintf(chp, "cp: RAM write failed: %d (%u/%lu bytes)\r\n",
+                 (int)fr, (unsigned)count, (unsigned long)n);
+        goto done;
+      }
+      total += count;
+    }
+  }
+  success = true;
+
+done:
+  if (ram_open) {
+    fr = f_close(&state->ram_file);
+    if (fr != FR_OK) {
+      chprintf(chp, "cp: RAM close failed: %d\r\n", (int)fr);
+      success = false;
+    }
+  }
+  if (lfs_open) {
+    rc = lfs_file_close(lfs, &state->lfs_file);
+    if (rc != LFS_ERR_OK) {
+      chprintf(chp, "cp: LittleFS close failed: %d\r\n", rc);
+      success = false;
+    }
+  }
+  if (!success && destination_open) {
+    if (ram_to_lfs) {
+      rc = lfs_remove(lfs, lfs_name);
+      if (rc != LFS_ERR_OK) {
+        chprintf(chp, "cp: cannot remove partial LittleFS file: %d\r\n", rc);
+      }
+    }
+    else {
+      fr = f_unlink(ram_name);
+      if (fr != FR_OK) {
+        chprintf(chp, "cp: cannot remove partial RAM file: %d\r\n", (int)fr);
+      }
+    }
+  }
+  if (success) {
+    chprintf(chp, "cp: copied %lu bytes\r\n", (unsigned long)total);
+  }
+  chHeapFree(state);
+}
+
 static void ramfs_sha256(BaseSequentialStream *chp, const char *name) {
   FIL file;
   mbedtls_sha256_context sha;

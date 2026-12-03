@@ -1188,6 +1188,41 @@ static void cmd_exec(BaseSequentialStream *chp, int argc, char *argv[]) {
   chprintf(chp, "exec: target returned\r\n");
 }
 
+#if IMX23_HELLO_SHELL_ONLY && defined(BOARD_ENC28J60)
+static void cmd_cp(BaseSequentialStream *chp, int argc, char *argv[]) {
+  bool force = false;
+  const char *src, *dst;
+
+  if (argc == 3 && strcmp(argv[0], "-f") == 0) {
+    force = true;
+    argc--;
+    argv++;
+  }
+  if (argc != 2) {
+    chprintf(chp, "usage: cp [-f] ram:<name> lfs:<path> | cp [-f] lfs:<path> ram:<name>\r\n");
+    return;
+  }
+  if (!nand_lfs.mounted) {
+    chprintf(chp, "cp: LittleFS not mounted\r\n");
+    return;
+  }
+  src = argv[0];
+  dst = argv[1];
+  if (strncmp(src, "ram:", 4U) == 0 && strncmp(dst, "lfs:", 4U) == 0) {
+    ramfs_copy_lfs(chp, nand_lfs_handle(&nand_lfs), true, src + 4, dst + 4,
+                   force);
+  }
+  else if (strncmp(src, "lfs:", 4U) == 0 && strncmp(dst, "ram:", 4U) == 0) {
+    ramfs_copy_lfs(chp, nand_lfs_handle(&nand_lfs), false, dst + 4, src + 4,
+                   force);
+  }
+  else {
+    chprintf(chp, "cp: use one ram: path and one lfs: path\r\n");
+  }
+}
+
+#endif
+
 /* lfs mount [format] | lfs ls [path] | lfs cat <path> | lfs write <path> <text> |
    lfs rm <path> | lfs unmount                                             */
 static void cmd_lfs(BaseSequentialStream *chp, int argc, char *argv[]) {
@@ -1590,6 +1625,7 @@ static const ShellCommand commands[] = {
   { "nand", cmd_nand },
   { "lfs", cmd_lfs },
 #if defined(BOARD_ENC28J60)
+  { "cp", cmd_cp },
   { "encprobe", imx23_enc_cmd_probe },
   { "encarp", imx23_enc_cmd_arp_probe },
   { "encnet", imx23_enc_cmd_start },
