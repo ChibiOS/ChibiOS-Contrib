@@ -27,4 +27,17 @@ build
 *.jdebug
 *.jdebug.user
 .vscode/
+!/demos/IMX23/RT-IMX23-HELLO/.vscode/
+/demos/IMX23/RT-IMX23-HELLO/.vscode/*
+!/demos/IMX23/RT-IMX23-HELLO/.vscode/launch.json
+/testhal/GDB/test_rsp
+/testhal/GDB/test_target
+/testhal/GDB/test_session
+/testhal/GDB/test_gdb_peer
+/testhal/IMX23/NAND/test_dma
+/testhal/IMX23/NAND/test_lfs_integration
+/testhal/IMX23/NAND/test_nand
+/testhal/IMX23/NAND/test_nand_lfs
+/testhal/IMX23/USB/test_rndis
+/testhal/IMX23/USB/test_rndis_composite
 Testing/
