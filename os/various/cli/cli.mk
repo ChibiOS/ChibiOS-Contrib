@@ -19,9 +19,9 @@
 #                  with CLK_ARRAY_SIZE/CLK_POINT_NAMES; compiles to nothing
 #                  otherwise). Requires xshell.
 #   devmem.c     - Linux-style "devmem" physical memory read/write command.
-#   net_shell.c  - lwIP shell commands (ifconfig, ping, ...); only add it
-#                  via the demo-local net/ services when lwIP
-#                  is used, it is not part of CLISRC.
+#   net_shell.c, syslog.c, telnetd.c and sio_sio.c are optional lwIP modules.
+#   tftpd_lfs.c additionally requires the lwIP TFTP app and LittleFS.
+#   Add these explicitly when their dependencies are configured.
 
 CLISRC = $(CHIBIOS_CONTRIB)/os/various/cli/cli.c \
          $(CHIBIOS_CONTRIB)/os/various/cli/clock_cmds.c \
