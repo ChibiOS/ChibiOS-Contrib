@@ -6,11 +6,17 @@ work complete.
 
 ## Platform and display
 
-- [ ] Enable the MMU with a flat section map and I/D caches, plus non-cacheable
-  DMA buffers for GPMI/BCH, SSP, LCDIF, DCP and audio. Add guard mappings for
-  null pointers, unmapped holes and stack guards, with a data-abort report and
-  reboot.
+- [ ] Enable the MMU with a flat section map and I/D caches. Add guard mappings
+  for null pointers, unmapped holes and stack guards, with a data-abort report
+  and reboot.
+- [ ] Before enabling caches for DMA, reserve a physically contiguous,
+  DMA-accessible pool for descriptors, buffers and LVGL framebuffers shared with
+  LCDIF/PXP. Map it non-cacheable, enforce alignment and avoid cacheable aliases;
+  use explicit cache maintenance where non-cacheable buffers are impractical.
+  Validate GPMI/BCH, SSP, USB, LCDIF/PXP, DCP and audio. A static reservation
+  can provide this without implementing Linux CMA.
 - [ ] Re-enable and validate the full LCD/LVGL/touch build (`SHELL_ONLY=0`).
+- [ ] Implement an `i2c-detect` command to scan for devices on an I2C bus.
 
 ## NAND and LittleFS
 
