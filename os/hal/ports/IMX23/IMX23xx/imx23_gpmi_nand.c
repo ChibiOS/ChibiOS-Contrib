@@ -512,11 +512,11 @@ int imx23_nand_probe(IMX23NANDDriver *np, uint8_t cs) {
   if (rc != IMX23_NAND_OK) {
     return rc;
   }
-  np->geo.id_len = 8U;
   rc = nand_decode_id(np, np->geo.id);
   if (rc != IMX23_NAND_OK) {
     return rc;
   }
+  np->geo.id_len = 8U;
   if (np->geo.blocks > IMX23_NAND_MAX_BLOCKS) {
     return IMX23_NAND_ERR_UNKNOWN_CHIP;
   }
