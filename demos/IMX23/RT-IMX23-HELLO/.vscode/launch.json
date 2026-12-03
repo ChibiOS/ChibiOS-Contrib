@@ -1,0 +1,56 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "ChibiOS GDB remote (TCP)",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/${input:firmwareElf}",
+            "cwd": "${workspaceFolder}",
+            "MIMode": "gdb",
+            "targetArchitecture": "arm",
+            "miDebuggerPath": "gdb-multiarch",
+            "customLaunchSetupCommands": [
+                { "text": "-file-exec-and-symbols \"${workspaceFolder}/${input:firmwareElf}\"" },
+                { "text": "-target-select remote ${input:gdbAddress}" }
+            ],
+            "launchCompleteCommand": "exec-continue"
+        },
+        {
+            "name": "ChibiOS GDB remote (serial)",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/${input:firmwareElf}",
+            "cwd": "${workspaceFolder}",
+            "MIMode": "gdb",
+            "targetArchitecture": "arm",
+            "miDebuggerPath": "gdb-multiarch",
+            "customLaunchSetupCommands": [
+                { "text": "-file-exec-and-symbols \"${workspaceFolder}/${input:firmwareElf}\"" },
+                { "text": "-gdb-set serial baud 115200" },
+                { "text": "-target-select remote ${input:gdbSerial}" }
+            ],
+            "launchCompleteCommand": "exec-continue"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "firmwareElf",
+            "type": "promptString",
+            "description": "ELF path relative to the demo workspace",
+            "default": "build/gdb-execute-eval2/ch.elf"
+        },
+        {
+            "id": "gdbAddress",
+            "type": "promptString",
+            "description": "GDB server address and port",
+            "default": "192.168.201.2:3333"
+        },
+        {
+            "id": "gdbSerial",
+            "type": "promptString",
+            "description": "Serial device dedicated to GDB",
+            "default": "/dev/ttyUSBCH0"
+        }
+    ]
+}
