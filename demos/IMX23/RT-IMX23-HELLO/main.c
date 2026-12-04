@@ -564,6 +564,9 @@ static void cmd_mac(BaseSequentialStream *chp, int argc, char *argv[]) {
 #include "imx23_gpmi_nand.h"
 #include "nand_lfs.h"
 #include "imx23_romboot.h"
+#if defined(NAND_REMAP_TEST)
+#include "nand_remap_test.h"
+#endif
 
 static bool nand_ready;
 static nand_lfs_t nand_lfs;
@@ -1249,6 +1252,46 @@ static void cmd_lfs(BaseSequentialStream *chp, int argc, char *argv[]) {
   lfs_t *lfs;
   int rc;
 
+#if defined(NAND_REMAP_TEST)
+  if (argc == 1U && strcmp(argv[0], "remap-scan") == 0) {
+    if (nand_lfs.mounted) {
+      chprintf(chp, "unmount lfs before scanning\r\n");
+      return;
+    }
+    rc = nand_ensure();
+    if (rc == IMX23_NAND_OK) {
+      rc = nand_remap_test_scan(chp, &IMX23NAND1);
+    }
+    chprintf(chp, "remap scan: %s (%d)\r\n", rc == 0 ? "OK" : "FAILED", rc);
+    return;
+  }
+  if (argc >= 1U &&
+      (strcmp(argv[0], "remap-mount") == 0 ||
+       strcmp(argv[0], "remap-format") == 0)) {
+    bool format = strcmp(argv[0], "remap-format") == 0;
+
+    if ((format && (argc != 2U || strcmp(argv[1], "yes") != 0)) ||
+        (!format && argc != 1U)) {
+      chprintf(chp, "usage: lfs remap-mount | lfs remap-format yes\r\n");
+      return;
+    }
+    if (nand_lfs.mounted) {
+      chprintf(chp, "lfs already mounted\r\n");
+      return;
+    }
+    rc = nand_ensure();
+    if (rc == IMX23_NAND_OK) {
+      chprintf(chp, "experimental remap: physical blocks 8128-8191; disposable data only\r\n");
+      rc = nand_remap_test_mount(&nand_lfs, &IMX23NAND1, format);
+    }
+    chprintf(chp, "lfs remap: %s (%d)\r\n", rc == 0 ? "OK" : "FAILED", rc);
+    return;
+  }
+  if (argc >= 1U && strcmp(argv[0], "mount") == 0) {
+    chprintf(chp, "legacy mount disabled in remap test build\r\n");
+    return;
+  }
+#endif
   if (argc < 1U) {
     chprintf(chp, "usage: lfs mount [format]|ls [path]|cat <path>|write <path> <text>|rm <path>|unmount\r\n");
     return;

@@ -16,10 +16,16 @@
 
 # Generic NAND support (devices_lib/nand):
 #  - nand_chips.c: vendor/JEDEC chip database (controller-agnostic)
+#  - nand_cow.c:   verified copy-on-write block preparation
+#  - nand_journal.c: redundant checksummed metadata snapshots
+#  - nand_remap.c: persistent copy-on-write physical block mapping
 #  - nand_lfs.c:   LittleFS over any MTD-style NAND logical block device
 # The NAND controller driver itself (e.g. GPMI+BCH on i.MX23) lives with
 # the port it belongs to.
 NANDCSRC = $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand/nand_chips.c \
+           $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand/nand_cow.c \
+           $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand/nand_journal.c \
+           $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand/nand_remap.c \
            $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand/nand_lfs.c
 NANDINC = $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand
 

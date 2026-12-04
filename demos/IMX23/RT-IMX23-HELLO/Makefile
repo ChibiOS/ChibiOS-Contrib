@@ -28,6 +28,11 @@ BOARD ?= IMX23_EVK
 # TODO: re-enable the LCD/LVGL/touch build (SHELL_ONLY=0) once NAND bring-up
 # is done; it is off by default for now.
 SHELL_ONLY ?= 1
+ifeq ($(NAND_REMAP_TEST),1)
+ifneq ($(BOARD)-$(SHELL_ONLY),IMX23_EVK-1)
+$(error NAND_REMAP_TEST requires BOARD=IMX23_EVK SHELL_ONLY=1)
+endif
+endif
 ifeq ($(GDB_USB_EXECUTE),1)
 ifneq ($(GDB_USB_INSPECT),1)
 $(error GDB_USB_EXECUTE requires GDB_USB_INSPECT=1)
@@ -153,6 +158,10 @@ CSRC = $(ALLCSRC) \
        settings.c \
        $(CHIBIOS_CONTRIB)/os/various/ramdisk.c
 
+ifeq ($(NAND_REMAP_TEST),1)
+CSRC += nand_remap_test.c
+endif
+
 ifeq ($(BOOT_TRACE),1)
 CSRC += boot_trace.c
 endif
@@ -266,6 +275,9 @@ CPPWARN = -Wall -Wextra -Wundef
 # mbedTLS config for the RAM filesystem SHA-256 command.
 UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DLFS_NO_DEBUG=1 -DLFS_NO_WARN=1 -DLFS_CONFIG=nand_lfs_config.h -DUSE_TLSF_HEAP=1 -DMBEDTLS_CONFIG_FILE=\"cfg/mbedtls_config.h\"
 UDEFS += -DIMX23_HELLO_SHELL_ONLY=$(SHELL_ONLY)
+ifeq ($(NAND_REMAP_TEST),1)
+UDEFS += -DNAND_REMAP_TEST=1
+endif
 UDEFS += -DSHELL_USE_HISTORY=TRUE -DSHELL_USE_ESC_SEQ=TRUE -DSHELL_MAX_ARGUMENTS=6 -DSHELL_USE_COMPLETION=TRUE
 ifeq ($(BOOT_TRACE),1)
 UDEFS += -DIMX23_BOOT_TRACE=1

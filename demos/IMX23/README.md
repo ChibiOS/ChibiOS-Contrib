@@ -378,3 +378,14 @@ layout; existing volumes using the previous mapping are incompatible. **This
 mapping does not match the chip's paired-page table:** a power interruption can
 corrupt previously written pages. Page skipping and retry after interruption
 are also not validated. Do not rely on this mode for persistent data.
+
+For disposable EVK experiments only, build with `NAND_REMAP_TEST=1` and a
+fresh build directory. This selects physical blocks 8128–8191, overlapping the
+legacy LittleFS volume; it can destroy data there. Boot blocks 0–143 are not
+part of the test partition. The test build disables the legacy `lfs mount`.
+`lfs remap-scan` reads every page and reports non-FF pages and bad blocks; an
+all-FF result does not prove that a page was never programmed.
+`lfs remap-format yes` destructively initializes a new remap and LittleFS
+volume; after unmount or reboot use `lfs remap-mount` to reopen it without
+formatting. The remap is experimental, has no permanent data mirror, and has
+not been qualified for power failures or metadata wear. Use disposable data.

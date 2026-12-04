@@ -22,13 +22,13 @@
  *          boot from NAND: it writes the NCB (Hamming 13/8 encoded, raw
  *          pages), the LDLB/FCB and the DBBT into the first search areas,
  *          then the SB bootstream image (BCH-ECC pages, bad blocks skipped)
- *          starting at 6 search areas. Layout (search_exponent = 2, stride
+ *          starting at 6 search areas. Layout (search_exponent = 1, stride
  *          = one erase block):
  *
- *            blocks  0.. 7   NCB  (first page of each block, raw+Hamming)
- *            blocks  8..15   LDLB (first page of each block, BCH)
- *            blocks 16..23   DBBT header (+ bad block list on page 1, BCH)
- *            block 24+       SB bootstream image (BCH, erase per block)
+ *            blocks  0.. 3   NCB  (first page of each block, raw+Hamming)
+ *            blocks  4.. 7   LDLB (first page of each block, BCH)
+ *            blocks  8..11   DBBT header and bad-block list (BCH)
+ *            block 12+       SB bootstream image (BCH, erase per block)
  *
  *          The SB image itself is produced on the host by NXP elftosb from
  *          a .bd file; this module only writes it. Upload the .sb to the

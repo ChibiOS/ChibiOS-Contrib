@@ -63,7 +63,9 @@ work complete.
   this MLC device; consider read caching.
 - [ ] **remap-design** (in progress): Design a non-boot persistent remap with
   bounded metadata and spares, redundant checksummed power-loss-safe commits,
-  recovery, fixed LittleFS superblocks and MLC constraints. Formatting existing
+  recovery, fixed LittleFS superblocks and MLC constraints. Use redundant
+  copy-on-write blocks to preserve the last committed data while programming a
+  replacement, including when a paired page is disturbed. Formatting existing
   NAND is permitted; preserve the boot region and avoid unnecessary erasure of
   known bad blocks. Candidate: map stable LittleFS blocks to physical blocks,
   persist an intent before programming or erasing, and relocate ambiguous
@@ -76,7 +78,9 @@ work complete.
   ambiguous metadata or exhausted spares, and initialize only on explicit
   request. Metadata writes themselves must survive interrupted programs and
   paired-page disturbance; never assume an apparently erased page was not
-  attempted. Verify page-skipping and interrupted-erase behavior before
+  attempted. Check the complete replacement and metadata before publishing them;
+  retain the previously committed copies until publication is durable. Account
+  for metadata wear and verify page-skipping and interrupted-erase behavior before
   selecting the journal format or treating pseudo-SLC as safe.
 - [ ] **linux-mlc-pairing:** For the EVK's K9LBG08U0D, replace the local
   Linux `dist3` pairing selection with a device-specific scheme after verifying
@@ -85,10 +89,23 @@ work complete.
   change the ROM boot area.
 - [ ] **remap-implement:** Implement the approved remap design and integrate it
   with NAND/LittleFS. Fresh-volume initialization must be explicit. Depends on
-  `remap-design`.
+  `remap-design`. An experimental prototype combines physical-block mappings,
+  copy-on-write data blocks and redundant metadata snapshots. An opt-in EVK
+  test build connects it to a disposable, overlapping physical range; the
+  normal EVK LittleFS path is unchanged. A failed journal slot currently fails
+  closed instead of being replaced, and committed data has no permanent second
+  copy. Each page update copies through the highest logical page written since
+  erase and rewrites metadata, so measure write amplification and metadata
+  endurance. Redesign the update and metadata paths before general use, while
+  preserving recovery from interrupted programs, erases and paired-page
+  disturbance.
 - [ ] **remap-test:** Fault-inject torn updates, bad blocks, spare exhaustion and
   reboot recovery; build and validate on the board. Depends on
-  `remap-implement`.
+  `remap-implement`. Host tests exercise data and metadata interruptions,
+  bad-block retirement, spare exhaustion and LittleFS remounts at small and
+  EVK-like geometries. On the EVK, the disposable test range passed a binary
+  copy, hash, remount and software-reset recovery; hardware power cuts remain
+  to be tested.
 - [x] **nand-scrub-test:** Scratch block 100 persistent marking and both
   single-block scrub modes were verified; both boot slots passed read-back and
   NAND booted after power cycle. Full-chip scrub and separate boot of each slot
@@ -101,18 +118,15 @@ work complete.
   focused host tests.
 - [ ] **usb-integration:** Complete USB RNDIS integration in the shell-only EVK
   alongside ENC28J60 using one lwIP core, without disrupting Ethernet or NAND
-  boot. Depends on `usb-protocol`.
+  boot. USB-only TFTP, Ethernet-only ping and USB-preferred default-route
+  switching have been tested. Depends on `usb-protocol`.
 - [ ] **usb-board:** Complete board validation of enumeration, host binding,
   bidirectional ping and traffic; document limitations. Depends on
   `usb-integration`. Enumeration and both network links have already been
   exercised.
 - [ ] **usb-serial:** Complete USB serial integration and stable Linux udev
-  naming (`/dev/ttyUSBCH0`, with additional numbered links if needed). The
-  current CDC interface, udev link and binary echo have been tested.
-- [ ] **usb-storage:** After debugging, implement RAM disk and safely
-  translated non-boot NAND USB mass storage, with exclusive ownership and
-  validation. The existing RAM-backed FatFs volume is not USB mass storage.
-  Depends on `gdb-protocol`, `gdb-target` and `gdb-transports`.
+  naming (`/dev/ttyUSBCH0`). The current CDC interface, udev link and binary
+  echo have been tested.
 
 ## Debugging
 
