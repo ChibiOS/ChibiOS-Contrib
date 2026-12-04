@@ -171,6 +171,14 @@ extern IMX23NANDDriver IMX23NAND1;
   int  imx23_nand_read_oob_raw(IMX23NANDDriver *np, uint32_t page,
                                uint8_t *oob);
 
+  /* ECC-protected access by physical erase block. These operations do not
+     translate or reject bad blocks; callers must manage block ownership.
+     pwrite_page consumes a full page, or NULL to program all 0xFF. */
+  int  imx23_nand_pread(IMX23NANDDriver *np, uint32_t block, uint32_t off,
+                        uint8_t *buf, uint32_t len);
+  int  imx23_nand_pwrite_page(IMX23NANDDriver *np, uint32_t block,
+                              uint32_t page, const uint8_t *data);
+
   /* Erase one physical block; checks the status register. */
   int  imx23_nand_erase_block(IMX23NANDDriver *np, uint32_t block);
   /* Bad block test (factory mark from the BBT scan, or marked at runtime). */

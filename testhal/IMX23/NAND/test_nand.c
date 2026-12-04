@@ -15,6 +15,7 @@ static bool scrub_read;
 static bool scrub_corrupt;
 static bool fail_mark_status;
 static systime_t test_time;
+static uint8_t test_page[IMX23_NAND_MAX_PAGE_SIZE];
 
 systime_t chVTGetSystemTimeX(void) {
   return test_time++;
@@ -177,7 +178,61 @@ int main(void) {
   assert(imx23_nand_is_bad(&driver, 0U));
   dma_stuck = false;
 
+  /* Physical block addressing must not change when the logical map changes. */
+  driver.geo = separate;
+  driver.geo.good_blocks = 2U;
+  driver.l2p[0] = 4U;
+  driver.l2p[1] = 7U;
+  IMX23_REG(IMX23_BCH_CTRL) = IMX23_BCH_CTRL_COMPLETE_IRQ;
+  IMX23_REG(IMX23_BCH_STATUS0) = 0U;
+  memset(driver.aux_buf, 0, sizeof(driver.aux_buf));
+  memset(driver.data_buf, 0xa5, sizeof(driver.data_buf));
+  reset_capture();
+  assert(imx23_nand_pread(&driver, 7U, driver.geo.page_size * 2U + 3U,
+                           test_page, 5U) == IMX23_NAND_OK);
+  assert(nand_page_addr(&driver, 7U * driver.geo.pages_per_block + 2U,
+                        address) == 5U);
+  assert(command[0] == IMX23_NAND_CMD_READ0);
+  assert(memcmp(&command[1], address, 5U) == 0);
+  assert(test_page[0] == 0xa5U && test_page[4] == 0xa5U);
+
+  driver.l2p[1] = 8U;
+  reset_capture();
+  assert(imx23_nand_pread(&driver, 7U, 0U, test_page, 1U) == IMX23_NAND_OK);
+  assert(nand_page_addr(&driver, 7U * driver.geo.pages_per_block, address) == 5U);
+  assert(memcmp(&command[1], address, 5U) == 0);
+  reset_capture();
+  assert(imx23_nand_lread(&driver, 1U, 0U, test_page, 1U) == IMX23_NAND_OK);
+  assert(nand_page_addr(&driver, 8U * driver.geo.pages_per_block, address) == 5U);
+  assert(memcmp(&command[1], address, 5U) == 0);
+
+  reset_capture();
+  assert(imx23_nand_pread(&driver, 7U, driver.geo.block_size, NULL, 0U) ==
+         IMX23_NAND_OK);
+  assert(calls == 0U);
+  assert(imx23_nand_pread(&driver, 7U, UINT32_MAX, test_page, 2U) ==
+         IMX23_NAND_ERR_PARAM);
+  assert(imx23_nand_pread(&driver, driver.geo.blocks, 0U, test_page, 1U) ==
+         IMX23_NAND_ERR_PARAM);
+  assert(imx23_nand_pread(&driver, 7U, 0U, NULL, 1U) ==
+         IMX23_NAND_ERR_PARAM);
+  assert(imx23_nand_pwrite_page(&driver, 7U, driver.geo.pages_per_block,
+                                 test_page) == IMX23_NAND_ERR_PARAM);
+  assert(imx23_nand_pwrite_page(&driver, driver.geo.blocks, 0U, test_page) ==
+         IMX23_NAND_ERR_PARAM);
+  reset_capture();
+  memset(test_page, 0x5a, sizeof(test_page));
+  assert(imx23_nand_pwrite_page(&driver, 7U, 2U, test_page) == IMX23_NAND_OK);
+  assert(nand_page_addr(&driver, 7U * driver.geo.pages_per_block + 2U,
+                        address) == 5U);
+  assert(command[0] == IMX23_NAND_CMD_SEQIN);
+  assert(memcmp(&command[1], address, 5U) == 0);
+
   driver.ready = false;
+  assert(imx23_nand_pread(&driver, 7U, 0U, test_page, 1U) ==
+         IMX23_NAND_ERR_PARAM);
+  assert(imx23_nand_pwrite_page(&driver, 7U, 0U, test_page) ==
+         IMX23_NAND_ERR_PARAM);
   assert(imx23_nand_read_oob_raw(&driver, 0U, oob) == IMX23_NAND_ERR_NOT_READY);
   driver.geo.row_bytes = 2U;
   assert(nand_page_addr(&driver, 0x1234U, address) == 4U);

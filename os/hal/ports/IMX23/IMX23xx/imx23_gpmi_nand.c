@@ -1196,18 +1196,18 @@ static int l2p(IMX23NANDDriver *np, uint32_t lblock, uint32_t *pblock) {
   return IMX23_NAND_OK;
 }
 
-int imx23_nand_lread(IMX23NANDDriver *np, uint32_t lblock, uint32_t off,
+int imx23_nand_pread(IMX23NANDDriver *np, uint32_t block, uint32_t off,
                      uint8_t *buf, uint32_t len) {
   imx23_nand_geo_t *g = &np->geo;
-  uint32_t pblock;
   int rc;
 
-  rc = l2p(np, lblock, &pblock);
-  if (rc != IMX23_NAND_OK) {
-    return rc;
-  }
-  if (off + len > g->block_size) {
+  if (!np->ready || block >= g->blocks || g->page_size == 0U ||
+      off > g->block_size || len > g->block_size - off ||
+      (len != 0U && buf == NULL)) {
     return IMX23_NAND_ERR_PARAM;
+  }
+  if (len == 0U) {
+    return IMX23_NAND_OK;
   }
 
   /* Read the covering pages (ECC-corrected) and copy the requested range. */
@@ -1220,7 +1220,7 @@ int imx23_nand_lread(IMX23NANDDriver *np, uint32_t lblock, uint32_t off,
     for (p = first_page; p <= last_page && done < len; p++) {
       uint32_t poff, avail;
 
-      rc = imx23_nand_read_page(np, pblock * g->pages_per_block + p,
+      rc = imx23_nand_read_page(np, block * g->pages_per_block + p,
                                 np->data_buf, NULL, NULL);
       if (rc != IMX23_NAND_OK) {
         return rc;
@@ -1237,6 +1237,28 @@ int imx23_nand_lread(IMX23NANDDriver *np, uint32_t lblock, uint32_t off,
   return IMX23_NAND_OK;
 }
 
+int imx23_nand_pwrite_page(IMX23NANDDriver *np, uint32_t block,
+                            uint32_t page, const uint8_t *data) {
+  imx23_nand_geo_t *g = &np->geo;
+
+  if (!np->ready || block >= g->blocks || page >= g->pages_per_block) {
+    return IMX23_NAND_ERR_PARAM;
+  }
+  return imx23_nand_write_page(np, block * g->pages_per_block + page,
+                               data, NULL);
+}
+
+int imx23_nand_lread(IMX23NANDDriver *np, uint32_t lblock, uint32_t off,
+                     uint8_t *buf, uint32_t len) {
+  uint32_t pblock;
+  int rc = l2p(np, lblock, &pblock);
+
+  if (rc != IMX23_NAND_OK) {
+    return rc;
+  }
+  return imx23_nand_pread(np, pblock, off, buf, len);
+}
+
 int imx23_nand_lwrite_page(IMX23NANDDriver *np, uint32_t lblock,
                            uint32_t page, const uint8_t *data, uint32_t len) {
   imx23_nand_geo_t *g = &np->geo;
@@ -1250,8 +1272,7 @@ int imx23_nand_lwrite_page(IMX23NANDDriver *np, uint32_t lblock,
   if (page >= g->pages_per_block || len > g->page_size) {
     return IMX23_NAND_ERR_PARAM;
   }
-  return imx23_nand_write_page(np, pblock * g->pages_per_block + page,
-                               data, NULL);
+  return imx23_nand_pwrite_page(np, pblock, page, data);
 }
 
 int imx23_nand_lerase(IMX23NANDDriver *np, uint32_t lblock) {
