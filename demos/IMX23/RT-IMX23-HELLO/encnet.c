@@ -672,9 +672,17 @@ void imx23_enc_cmd_start(BaseSequentialStream *chp, int argc, char *argv[]) {
     return;
   }
   chprintf(chp, "Enabling Ethernet interface...\r\n");
+#if defined(BOARD_IMX23_EVK)
+  err = netifapi_netif_set_up(&encnet_if);
+  if (err == ERR_OK) err = netifapi_netif_set_link_up(&encnet_if);
+  if (err == ERR_OK)
+    err = netifapi_netif_common(&encnet_if, imx23_lwip_register_enc_route,
+                                NULL);
+#else
   err = netifapi_netif_set_default(&encnet_if);
   if (err == ERR_OK) err = netifapi_netif_set_up(&encnet_if);
   if (err == ERR_OK) err = netifapi_netif_set_link_up(&encnet_if);
+#endif
   if (err != ERR_OK) {
     chprintf(chp, "Ethernet netif setup failed: %d\r\n", (int)err);
     if (netifapi_netif_remove(&encnet_if) != ERR_OK) {
@@ -691,27 +699,27 @@ void imx23_enc_cmd_start(BaseSequentialStream *chp, int argc, char *argv[]) {
            ip4addr_ntoa_r(&encnet_settings.ip, ip_text, sizeof(ip_text)));
 }
 
-static bool encnet_cli_ready(BaseSequentialStream *chp) {
-  if (!encnet_started) {
-    chprintf(chp, "start encnet first\r\n");
+static bool network_cli_ready(BaseSequentialStream *chp) {
+  if (!imx23_lwip_started()) {
+    chprintf(chp, "start usbnet or encnet first\r\n");
     return false;
   }
   return true;
 }
 
 void imx23_enc_cmd_ifconfig(BaseSequentialStream *chp, int argc, char *argv[]) {
-  if (encnet_cli_ready(chp)) net_shell_cmd_ifconfig(chp, argc, argv);
+  if (network_cli_ready(chp)) net_shell_cmd_ifconfig(chp, argc, argv);
 }
 
 void imx23_enc_cmd_arp(BaseSequentialStream *chp, int argc, char *argv[]) {
-  if (encnet_cli_ready(chp)) net_shell_cmd_arp(chp, argc, argv);
+  if (network_cli_ready(chp)) net_shell_cmd_arp(chp, argc, argv);
 }
 
 void imx23_enc_cmd_ping(BaseSequentialStream *chp, int argc, char *argv[]) {
-  if (encnet_cli_ready(chp)) net_shell_cmd_ping(chp, argc, argv);
+  if (network_cli_ready(chp)) net_shell_cmd_ping(chp, argc, argv);
 }
 
 void imx23_enc_cmd_tftp(BaseSequentialStream *chp, int argc, char *argv[]) {
-  if (encnet_cli_ready(chp)) ramfs_cmd_tftp(chp, argc, argv);
+  if (network_cli_ready(chp)) ramfs_cmd_tftp(chp, argc, argv);
 }
 #endif

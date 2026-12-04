@@ -98,8 +98,10 @@ sends an ARP request from 192.168.200.2 to 192.168.200.1, and checks for a
 reply. It does not configure a network interface or start lwIP.
 The experimental USB RNDIS interface starts at boot at 192.168.201.2/24 on
 the USB device port. Use `usbnet` to check its status. Configure the host side as
-192.168.201.1/24. It shares the lwIP core with `encnet` without replacing
-the Ethernet default route. RNDIS enumeration and traffic are not yet
+192.168.201.1/24. It shares the lwIP core with `encnet`; the default route
+prefers USB when its link is up and falls back to Ethernet when available.
+The `ifconfig`, `arp`, `ping`, and `tftp get`
+commands work with either interface. RNDIS enumeration and traffic are not yet
 production-qualified on the i.MX23. USB mass storage is not implemented.
 On the EVK, Linux RNDIS enumeration and ping in both directions have been
 tested alongside ENC28J60. A 4 MiB TFTP download over RNDIS also matched its

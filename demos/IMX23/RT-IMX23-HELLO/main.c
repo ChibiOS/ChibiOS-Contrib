@@ -50,6 +50,7 @@
 #include "net_shell.h"
 #include "sio_sio.h"
 #include "lwip/ip4_addr.h"
+#include "lwip/netifapi.h"
 #endif
 
 #if defined(BOARD_IMX23_EVK)
@@ -1733,6 +1734,14 @@ static bool usb_net_start(void) {
                           usb_host_mac, &ip, &nm, &gw,
                           !IMX23_HELLO_SHELL_ONLY);
   if (err != ERR_OK) return false;
+#if defined(BOARD_IMX23_EVK) && IMX23_HELLO_SHELL_ONLY
+  err = netifapi_netif_common(usb_net_lwip_netif(&usbnet1),
+                              imx23_lwip_register_usb_route, NULL);
+  if (err != ERR_OK) {
+    log_line("USB default route setup failed (%d); reset required", (int)err);
+    return false;
+  }
+#endif
   usbnet_started = true;
   log_line("USB RNDIS gadget started, lwIP netif 192.168.201.2");
 
