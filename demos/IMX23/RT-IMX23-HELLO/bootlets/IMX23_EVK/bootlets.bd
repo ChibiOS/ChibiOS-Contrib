@@ -1,0 +1,41 @@
+options {
+	driveTag = 0x00;
+	flags = 0x01;
+}
+
+sources {
+	power_prep="bootlets/IMX23_EVK/power_prep";
+	boot_prep="bootlets/IMX23_EVK/boot_prep";
+	chibios="%CHIBIOS_BIN%";
+}
+
+section (0) {
+
+	//----------------------------------------------------------
+	// Power Supply initialization
+	//----------------------------------------------------------
+
+	load power_prep;
+	call power_prep;
+
+	//----------------------------------------------------------
+	// SDRAM initialization
+	//----------------------------------------------------------
+
+	load boot_prep;
+	call boot_prep;
+
+	//----------------------------------------------------------
+	//  Load and jump to ChibiOS
+	//----------------------------------------------------------
+
+	// ChibiOS is linked at IMX23_RAM_ORIGIN (0x40000000); the flat binary
+	// (ch.bin) starts with the vector table, so loading it at 0x40000000
+	// and jumping there enters the image correctly. A raw .bin is a
+	// single-segment source, which elftosb requires for a constant
+	// load target ("load ... > addr"); an ELF with several sections
+	// would be rejected with "constant targets only support
+	// single-segment sources".
+	load chibios > 0x40000000;
+	jump 0x40000000;
+}

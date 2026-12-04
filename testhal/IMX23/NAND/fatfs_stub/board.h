@@ -1,0 +1,5 @@
+#ifndef TEST_FATFS_BOARD_H
+#define TEST_FATFS_BOARD_H
+#define BOARD_IMX23_EVK
+#define BOARD_ENC28J60
+#endif
