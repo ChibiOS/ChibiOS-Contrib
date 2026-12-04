@@ -29,6 +29,7 @@ static uint8_t new_value[PAYLOAD_SIZE], last_value[PAYLOAD_SIZE];
 static uint8_t record[RECORD_SIZE], page_buffer[PAGE_SIZE];
 static nand_journal_t journal;
 static unsigned mutations, cut_at, fail_at;
+static unsigned erases;
 static bool cut_after;
 static bool corrupt_written_pair;
 static int fail_read_block = -1;
@@ -79,6 +80,7 @@ static int erase_block(void *ctx, uint32_t block) {
   bool interrupted;
   (void)ctx;
   assert(block >= 1U && block <= 6U);
+  erases++;
   interrupted = ++mutations == cut_at;
   if (interrupted && !cut_after) {
     memset(flash[block][0], 0xff, PAGE_SIZE / 2U);
@@ -123,6 +125,9 @@ static void restore(void) {
 }
 
 int main(void) {
+  static nand_journal_t running_snapshot;
+  static unsigned running_mutations;
+
   memset(flash, 0xff, sizeof(flash));
   memset(flash[0], 0x3c, sizeof(flash[0]));
   memset(flash[9], 0xc3, sizeof(flash[9]));
@@ -259,6 +264,65 @@ int main(void) {
       assert(nand_journal_open(&journal) == NAND_COW_OK);
       assert(memcmp(payload, new_value, PAYLOAD_SIZE) == 0 ||
              memcmp(payload, last_value, PAYLOAD_SIZE) == 0);
+    }
+  }
+
+  /* A blank-looking attempted page after reopen must still be erased. */
+  restore();
+  assert(nand_journal_commit(&journal, new_value) == NAND_COW_OK);
+  assert(nand_journal_commit(&journal, last_value) == NAND_COW_OK);
+  next_page[1] = 1U;
+  assert(nand_journal_open(&journal) == NAND_COW_OK);
+  assert(nand_journal_commit(&journal, old_value) == NAND_COW_OK);
+
+  /* Reuse known-erased slots without a second erase in the same session. */
+  restore();
+  assert(nand_journal_commit(&journal, new_value) == NAND_COW_OK);
+  assert(nand_journal_commit(&journal, last_value) == NAND_COW_OK);
+  memcpy(repair_snapshot, flash, sizeof(flash));
+  memcpy(repair_next, next_page, sizeof(next_page));
+  running_snapshot = journal;
+  erases = mutations = 0U;
+  assert(nand_journal_commit(&journal, old_value) == NAND_COW_OK);
+  assert(erases == 2U);
+  running_mutations = mutations;
+
+  for (volatile unsigned n = 1U; n <= running_mutations; n++) {
+    memcpy(flash, repair_snapshot, sizeof(flash));
+    memcpy(next_page, repair_next, sizeof(next_page));
+    journal = running_snapshot;
+    memcpy(payload, last_value, PAYLOAD_SIZE);
+    mutations = 0U;
+    fail_at = n;
+    assert(nand_journal_commit(&journal, old_value) == NAND_COW_ERR_DEST_BAD);
+    assert(nand_journal_commit(&journal, new_value) == NAND_JOURNAL_ERR_STATE);
+    fail_at = 0U;
+    attach();
+    assert(nand_journal_open(&journal) == NAND_COW_OK);
+    assert(memcmp(payload, last_value, PAYLOAD_SIZE) == 0 ||
+           memcmp(payload, old_value, PAYLOAD_SIZE) == 0);
+
+    for (volatile unsigned phase = 0U; phase < 2U; phase++) {
+      memcpy(flash, repair_snapshot, sizeof(flash));
+      memcpy(next_page, repair_next, sizeof(next_page));
+      journal = running_snapshot;
+      memcpy(payload, last_value, PAYLOAD_SIZE);
+      mutations = 0U;
+      cut_at = n;
+      cut_after = phase != 0U;
+      if (setjmp(cut) == 0) {
+        (void)nand_journal_commit(&journal, old_value);
+        assert(false);
+      }
+      cut_at = 0U;
+      attach();
+      assert(nand_journal_open(&journal) == NAND_COW_OK);
+      assert(memcmp(payload, last_value, PAYLOAD_SIZE) == 0 ||
+             memcmp(payload, old_value, PAYLOAD_SIZE) == 0);
+      assert(nand_journal_commit(&journal, new_value) == NAND_COW_OK);
+      attach();
+      assert(nand_journal_open(&journal) == NAND_COW_OK);
+      assert(memcmp(payload, new_value, PAYLOAD_SIZE) == 0);
     }
   }
   return 0;

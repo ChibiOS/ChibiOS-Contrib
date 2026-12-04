@@ -68,16 +68,45 @@ static void make_record(nand_journal_t *j, uint64_t generation,
   put32(j->record + end + 4U, JOURNAL_COMMIT);
 }
 
-static int write_record(nand_journal_t *j, uint32_t slot, int erase_first) {
-  uint32_t pages = j->record_size / j->dev->page_size;
-  int rc;
-
-  if (erase_first) {
-    rc = j->dev->erase_block(j->dev->ctx, slot);
-    if (rc != 0) {
-      return rc == NAND_COW_DEVICE_BAD ? NAND_COW_ERR_DEST_BAD : NAND_COW_ERR_IO;
+static uint32_t slot_index(const nand_journal_t *j, uint32_t slot) {
+  for (uint32_t i = 0U; i < j->slot_count; i++) {
+    if (j->slots[i] == slot) {
+      return i;
     }
   }
+  return UINT32_MAX;
+}
+
+static int erase_slot(nand_journal_t *j, uint32_t index) {
+  uint8_t bit = (uint8_t)(1U << (index % 8U));
+  int rc;
+
+  j->erased[index / 8U] &= (uint8_t)~bit;
+  rc = j->dev->erase_block(j->dev->ctx, j->slots[index]);
+  if (rc != 0) {
+    return rc == NAND_COW_DEVICE_BAD ? NAND_COW_ERR_DEST_BAD : NAND_COW_ERR_IO;
+  }
+  j->erased[index / 8U] |= bit;
+  return NAND_COW_OK;
+}
+
+static int write_record(nand_journal_t *j, uint32_t slot) {
+  uint32_t pages = j->record_size / j->dev->page_size;
+  uint32_t index = slot_index(j, slot);
+  uint8_t bit;
+  int rc;
+
+  if (index == UINT32_MAX) {
+    return NAND_COW_ERR_INVAL;
+  }
+  bit = (uint8_t)(1U << (index % 8U));
+  if ((j->erased[index / 8U] & bit) == 0U) {
+    rc = erase_slot(j, index);
+    if (rc != NAND_COW_OK) {
+      return rc;
+    }
+  }
+  j->erased[index / 8U] &= (uint8_t)~bit;
   for (uint32_t p = 0U; p < pages; p++) {
     rc = j->dev->write_page(j->dev->ctx, slot, p,
                             j->record + p * j->dev->page_size);
@@ -186,16 +215,17 @@ int nand_journal_format(nand_journal_t *j, const uint8_t *initial) {
     return NAND_COW_ERR_INVAL;
   }
   j->ready = 0;
+  memset(j->erased, 0, sizeof(j->erased));
   for (uint32_t i = 0U; i < j->slot_count; i++) {
-    rc = j->dev->erase_block(j->dev->ctx, j->slots[i]);
-    if (rc != 0) {
-      return rc == NAND_COW_DEVICE_BAD ? NAND_COW_ERR_DEST_BAD : NAND_COW_ERR_IO;
+    rc = erase_slot(j, i);
+    if (rc != NAND_COW_OK) {
+      return rc;
     }
   }
   make_record(j, 1U, j->slots[0], j->slots[1], initial);
-  rc = write_record(j, j->slots[0], 0);
+  rc = write_record(j, j->slots[0]);
   if (rc == NAND_COW_OK) {
-    rc = write_record(j, j->slots[1], 0);
+    rc = write_record(j, j->slots[1]);
   }
   if (rc != NAND_COW_OK) {
     return rc;
@@ -217,6 +247,7 @@ int nand_journal_open(nand_journal_t *j) {
     return NAND_COW_ERR_INVAL;
   }
   j->ready = 0;
+  memset(j->erased, 0, sizeof(j->erased));
   for (uint32_t i = 0U; i < j->slot_count; i++) {
     uint32_t a, b, copy;
     uint64_t generation;
@@ -289,7 +320,7 @@ int nand_journal_prepare(nand_journal_t *j) {
   if (j->copies != 3U) {
     uint32_t missing = j->copies == 1U ? j->active[1] : j->active[0];
     make_record(j, j->generation, j->active[0], j->active[1], j->payload);
-    rc = write_record(j, missing, 1);
+    rc = write_record(j, missing);
     if (rc != NAND_COW_OK) {
       j->ready = 0;
       return rc;
@@ -318,10 +349,10 @@ int nand_journal_prepare(nand_journal_t *j) {
       j->ready = 0;
       return rc;
     }
-    rc = j->dev->erase_block(j->dev->ctx, slot);
-    if (rc != 0) {
+    rc = erase_slot(j, i);
+    if (rc != NAND_COW_OK) {
       j->ready = 0;
-      return rc == NAND_COW_DEVICE_BAD ? NAND_COW_ERR_DEST_BAD : NAND_COW_ERR_IO;
+      return rc;
     }
   }
   return NAND_COW_OK;
@@ -359,9 +390,9 @@ int nand_journal_commit(nand_journal_t *j, const uint8_t *payload) {
     return NAND_JOURNAL_ERR_CORRUPT;
   }
   make_record(j, j->generation + 1U, next[0], next[1], payload);
-  rc = write_record(j, next[0], 1);
+  rc = write_record(j, next[0]);
   if (rc == NAND_COW_OK) {
-    rc = write_record(j, next[1], 1);
+    rc = write_record(j, next[1]);
   }
   if (rc != NAND_COW_OK) {
     j->ready = 0;

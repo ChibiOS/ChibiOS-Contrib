@@ -38,6 +38,7 @@ typedef struct {
   uint64_t generation;
   uint32_t active[2];
   uint32_t copies;
+  uint8_t erased[(NAND_JOURNAL_MAX_SLOTS + 7U) / 8U];
   int ready;
 } nand_journal_t;
 
@@ -52,12 +53,14 @@ typedef struct {
  *
  * Format erases every configured slot and must be requested explicitly. Open
  * fails closed if multiple slots are corrupt. A commit replaces the entire
- * payload and retires older snapshots before
- * returning success. After a failed format, prepare or commit, reopen before
- * using the journal; the new payload may already be durable. After opening,
- * call prepare successfully before recycling blocks referenced by older
- * snapshots. The payload is in the caller-supplied payload buffer. This journal
- * does not allocate data blocks; its caller must enforce their lifetime rules.
+ * payload and retires older snapshots before returning success. Slots erased
+ * during this session can be reused without another erase, but no erase state
+ * is trusted across open or reinitialization. After a failed format, prepare or
+ * commit, reopen before using the journal; the new payload may already be
+ * durable. After opening, call prepare successfully before recycling blocks
+ * referenced by older snapshots. The payload is in the caller-supplied payload
+ * buffer. This journal does not allocate data blocks; its caller must enforce
+ * their lifetime rules.
  */
 int nand_journal_init(nand_journal_t *j, const nand_cow_device_t *dev,
                       const uint32_t *slots, uint32_t slot_count,

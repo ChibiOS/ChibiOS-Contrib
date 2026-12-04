@@ -95,8 +95,10 @@ work complete.
   normal EVK LittleFS path is unchanged. A failed journal slot currently fails
   closed instead of being replaced, and committed data has no permanent second
   copy. Each page update copies through the highest logical page written since
-  erase and rewrites metadata, so measure write amplification and metadata
-  endurance. Redesign the update and metadata paths before general use, while
+  erase and rewrites metadata. Slots erased during the current session can be
+  reused without another erase; after reopening, they are erased before reuse
+  even if they look blank. Measure write amplification and metadata endurance.
+  Redesign the update and metadata paths before general use, while
   preserving recovery from interrupted programs, erases and paired-page
   disturbance.
 - [ ] **remap-test:** Fault-inject torn updates, bad blocks, spare exhaustion and
@@ -104,8 +106,8 @@ work complete.
   `remap-implement`. Host tests exercise data and metadata interruptions,
   bad-block retirement, spare exhaustion and LittleFS remounts at small and
   EVK-like geometries. On the EVK, the disposable test range passed a binary
-  copy, hash, remount and software-reset recovery; hardware power cuts remain
-  to be tested.
+  copy, repeated writes, hash, remount and software-reset recovery; hardware
+  power cuts remain to be tested.
 - [x] **nand-scrub-test:** Scratch block 100 persistent marking and both
   single-block scrub modes were verified; both boot slots passed read-back and
   NAND booted after power cycle. Full-chip scrub and separate boot of each slot
