@@ -35,7 +35,7 @@
  *            disabled);
  *          - an MTD-style logical block device (imx23_nand_lread/lwrite_page/
  *            lerase) that transparently skips bad blocks, intended as the
- *            backing store for LittleFS (see nand_lfs.h).
+ *            backing store for NAND translation layers.
  *
  *          All mutable state lives in the IMX23NANDDriver object (no module
  *          static variables), so the code is instance-safe. One object

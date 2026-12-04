@@ -46,7 +46,6 @@
 #include "usb_net_lwip.h"
 #include "lwip_start.h"
 #include "telnetd.h"
-#include "tftpd_lfs.h"
 #include "net_shell.h"
 #include "sio_sio.h"
 #include "lwip/ip4_addr.h"
@@ -562,74 +561,237 @@ static void cmd_mac(BaseSequentialStream *chp, int argc, char *argv[]) {
 
 #if defined(BOARD_IMX23_EVK)
 #include "imx23_gpmi_nand.h"
-#include "nand_lfs.h"
 #include "imx23_romboot.h"
-#if defined(NAND_REMAP_TEST)
-#include "nand_remap_test.h"
+#if defined(NAND_DHARA)
+#include "nand_dhara.h"
+#include "fatfs_shell.h"
+#include "ff.h"
 #endif
 
 static bool nand_ready;
-static nand_lfs_t nand_lfs;
 static imx23_romboot_t romboot;
-
-/* LittleFS volume starts past the ROM boot area (NCB/LDLB/DBBT + SB). */
-static uint32_t lfs_base_lblock(void) {
-
-  return imx23_romboot_lfs_base(&IMX23NAND1, IMX23_ROMBOOT_RESERVE_BLOCKS);
-}
-
-/* nand_lfs_bd_t operations wrapping the GPMI NAND logical block device. */
-static uint32_t nand_bd_lblocks(void *ctx) {
-
-  return imx23_nand_lblocks((IMX23NANDDriver *)ctx);
-}
-
-static int nand_bd_lread(void *ctx, uint32_t lblock, uint32_t off,
-                         uint8_t *buf, uint32_t len) {
-
-  return imx23_nand_lread((IMX23NANDDriver *)ctx, lblock, off, buf, len);
-}
-
-static int nand_bd_lwrite_page(void *ctx, uint32_t lblock, uint32_t page,
-                               const uint8_t *data, uint32_t len) {
-
-  return imx23_nand_lwrite_page((IMX23NANDDriver *)ctx, lblock, page, data,
-                                len);
-}
-
-static int nand_bd_lerase(void *ctx, uint32_t lblock) {
-
-  return imx23_nand_lerase((IMX23NANDDriver *)ctx, lblock);
-}
-
-/* page_size/block_size are filled in by nand_ensure() once the chip is
-   probed. */
-static nand_lfs_bd_t nand_bd = {
-  .ctx         = &IMX23NAND1,
-  .page_size   = 0U,
-  .block_size  = 0U,
-  .lblocks     = nand_bd_lblocks,
-  .lread       = nand_bd_lread,
-  .lwrite_page = nand_bd_lwrite_page,
-  .lerase      = nand_bd_lerase,
-};
 
 /* Lazily initialize the GPMI NAND (the BBT scan takes a moment). */
 static int nand_ensure(void) {
 
   if (!nand_ready) {
-    const imx23_nand_geo_t *g;
     int rc = imx23_nand_init(&IMX23NAND1, 0U);
     if (rc != IMX23_NAND_OK) {
       return rc;
     }
-    g = imx23_nand_geo(&IMX23NAND1);
-    nand_bd.page_size  = g->page_size;
-    nand_bd.block_size = g->block_size;
     nand_ready = true;
   }
   return IMX23_NAND_OK;
 }
+
+#if defined(NAND_DHARA)
+static FATFS dhara_fs;
+static uint8_t dhara_format_buffer[NAND_DHARA_SECTOR_SIZE];
+static bool dhara_fs_mounted;
+static MUTEX_DECL(dhara_fs_mutex);
+
+static void cmd_dhara_locked(BaseSequentialStream *chp, int argc, char *argv[]) {
+  FRESULT fr;
+
+  if (argc >= 1 && (strcmp(argv[0], "mount") == 0 ||
+                    strcmp(argv[0], "format") == 0)) {
+    bool format = strcmp(argv[0], "format") == 0;
+    int rc;
+    static const MKFS_PARM options = { FM_FAT | FM_SFD, 1U, 0U, 0U, 0U };
+
+    if ((!format && argc != 1) ||
+        (format && (argc != 2 || strcmp(argv[1], "yes") != 0))) {
+      chprintf(chp, "usage: dhara mount | dhara format yes\r\n");
+      return;
+    }
+    if (dhara_fs_mounted) {
+      chprintf(chp, "unmount the existing NAND volume first\r\n");
+      return;
+    }
+    rc = nand_ensure();
+    if (rc == 0) {
+      chprintf(chp, "experimental dhara: blocks 8128-8191; disposable data only\r\n");
+      rc = nand_dhara_open(chp, &IMX23NAND1, format);
+    }
+    if (rc != 0) {
+      chprintf(chp, "dhara open failed: %d\r\n", rc);
+      return;
+    }
+    fr = format ? f_mkfs("1:", &options, dhara_format_buffer,
+                          sizeof(dhara_format_buffer)) : FR_OK;
+    if (fr == FR_OK) {
+      fr = f_mount(&dhara_fs, "1:", 1U);
+    }
+    if (fr != FR_OK) {
+      FRESULT unmount_fr = f_mount(NULL, "1:", 0U);
+      if (unmount_fr != FR_OK) {
+        chprintf(chp, "dhara unregister failed: %d\r\n", (int)unmount_fr);
+      }
+      nand_dhara_close();
+      chprintf(chp, "dhara FatFs mount/format failed: %d\r\n", (int)fr);
+      return;
+    }
+    dhara_fs_mounted = true;
+    chprintf(chp, "dhara FatFs mounted\r\n");
+    return;
+  }
+  if (argc == 1 && strcmp(argv[0], "unmount") == 0) {
+    int rc;
+    if (!dhara_fs_mounted) {
+      chprintf(chp, "dhara not mounted\r\n");
+      return;
+    }
+    rc = nand_dhara_sync();
+    fr = f_mount(NULL, "1:", 0U);
+    nand_dhara_close();
+    dhara_fs_mounted = false;
+    chprintf(chp, "dhara unmount: sync %d, FatFs %d\r\n", rc, (int)fr);
+    return;
+  }
+  if (!dhara_fs_mounted) {
+    chprintf(chp, "dhara not mounted\r\n");
+    return;
+  }
+  if (argc == 1 && strcmp(argv[0], "ls") == 0) {
+    DIR dir;
+    FILINFO info;
+
+    fr = f_opendir(&dir, "1:/");
+    if (fr != FR_OK) {
+      chprintf(chp, "dhara ls failed: %d\r\n", (int)fr);
+      return;
+    }
+    while ((fr = f_readdir(&dir, &info)) == FR_OK && info.fname[0] != '\0') {
+      chprintf(chp, "%s %lu bytes%s\r\n", info.fname,
+               (unsigned long)info.fsize, (info.fattrib & AM_DIR) ? " (dir)" : "");
+    }
+    if (fr != FR_OK) {
+      chprintf(chp, "dhara readdir failed: %d\r\n", (int)fr);
+    }
+    fr = f_closedir(&dir);
+    if (fr != FR_OK) {
+      chprintf(chp, "dhara closedir failed: %d\r\n", (int)fr);
+    }
+    return;
+  }
+  if (argc >= 2 && argv[1][0] != '\0' &&
+      strchr(argv[1], ':') == NULL && strchr(argv[1], '/') == NULL &&
+      strchr(argv[1], '\\') == NULL && strlen(argv[1]) <= FF_MAX_LFN) {
+    char path[FF_MAX_LFN + 4U];
+
+    memcpy(path, "1:/", 3U);
+    strcpy(path + 3, argv[1]);
+    if (argc == 2 && strcmp(argv[0], "rm") == 0) {
+      fr = f_unlink(path);
+      chprintf(chp, "dhara remove: %d\r\n", (int)fr);
+      return;
+    }
+    if ((argc == 2 && strcmp(argv[0], "cat") == 0) ||
+        (argc == 3 && strcmp(argv[0], "write") == 0)) {
+      bool write = argc == 3;
+      FIL *file = chHeapAlloc(NULL, sizeof(*file));
+      UINT n = 0U;
+      char buf[128];
+
+      if (file == NULL) {
+        chprintf(chp, "dhara: out of memory\r\n");
+        return;
+      }
+      fr = f_open(file, path, write ? FA_WRITE | FA_CREATE_ALWAYS : FA_READ);
+      if (fr == FR_OK) {
+        if (write) {
+          size_t len = strlen(argv[2]);
+          fr = f_write(file, argv[2], len, &n);
+          if (fr == FR_OK && n != len) {
+            fr = FR_DISK_ERR;
+          }
+        }
+        else {
+          do {
+            fr = f_read(file, buf, sizeof(buf) - 1U, &n);
+            buf[n] = '\0';
+            chprintf(chp, "%s", buf);
+          } while (fr == FR_OK && n != 0U);
+          chprintf(chp, "\r\n");
+        }
+        FRESULT close_fr = f_close(file);
+        if (fr == FR_OK) {
+          fr = close_fr;
+        }
+        else if (close_fr != FR_OK) {
+          chprintf(chp, "dhara close failed: %d\r\n", (int)close_fr);
+        }
+      }
+      chHeapFree(file);
+      chprintf(chp, "dhara %s: %d\r\n", argv[0], (int)fr);
+      return;
+    }
+  }
+  chprintf(chp, "usage: dhara mount|format yes|unmount|ls|cat <file>|write <file> <text>|rm <file>\r\n");
+}
+
+static void cmd_dhara(BaseSequentialStream *chp, int argc, char *argv[]) {
+  chMtxLock(&dhara_fs_mutex);
+  cmd_dhara_locked(chp, argc, argv);
+  chMtxUnlock(&dhara_fs_mutex);
+}
+
+#if defined(BOARD_ENC28J60)
+static void cmd_fs(BaseSequentialStream *chp, const char *command,
+                   int argc, char *argv[]) {
+  chMtxLock(&dhara_fs_mutex);
+  fatfs_shell_command(chp, command, argc, argv, dhara_fs_mounted);
+  chMtxUnlock(&dhara_fs_mutex);
+}
+
+#define FS_COMMAND(name) \
+  static void cmd_##name(BaseSequentialStream *chp, int argc, char *argv[]) { \
+    cmd_fs(chp, #name, argc, argv); \
+  }
+FS_COMMAND(ls)
+FS_COMMAND(cp)
+FS_COMMAND(mkdir)
+FS_COMMAND(rmdir)
+FS_COMMAND(rm)
+FS_COMMAND(cat)
+FS_COMMAND(mv)
+#undef FS_COMMAND
+#endif
+#endif
+
+#if IMX23_HELLO_SHELL_ONLY && defined(BOARD_ENC28J60)
+#if !defined(NAND_DHARA)
+#include "ff.h"
+#endif
+static void cmd_sha256sum(BaseSequentialStream *chp, int argc, char *argv[]) {
+#if defined(NAND_DHARA)
+  char path[FATFS_SHELL_PATH_MAX];
+#endif
+  if (argc != 1) {
+    chprintf(chp, "usage: sha256sum ram:<name>|nand:<name>\r\n");
+    return;
+  }
+#if defined(NAND_DHARA)
+  chMtxLock(&dhara_fs_mutex);
+  if (fatfs_shell_path(chp, argv[0], path, dhara_fs_mounted))
+    ramfs_sha256sum(chp, path, argv[0]);
+  chMtxUnlock(&dhara_fs_mutex);
+#else
+  if (strncmp(argv[0], "ram:", 4U) == 0 && ramfs_ensure(chp)) {
+    char path[FF_MAX_LFN + 4U];
+    if (strlen(argv[0] + 4) > FF_MAX_LFN || strchr(argv[0] + 4, '/') != NULL ||
+        strchr(argv[0] + 4, ':') != NULL || strchr(argv[0] + 4, '\\') != NULL) {
+      chprintf(chp, "sha256sum: invalid name\r\n");
+      return;
+    }
+    memcpy(path, "0:/", 3U);
+    strcpy(path + 3, argv[0] + 4);
+    ramfs_sha256sum(chp, path, argv[0]);
+  }
+  else chprintf(chp, "sha256sum: use a ram: name\r\n");
+#endif
+}
+#endif
 
 static void hexdump(BaseSequentialStream *chp, const uint8_t *p, uint32_t len) {
   uint32_t i;
@@ -1113,404 +1275,6 @@ static void cmd_nandprobe(BaseSequentialStream *chp, int argc, char *argv[]) {
 }
 #endif
 
-/* "exec <lfs path> <loadaddr> [entry_off]" - load a flat binary from the
-   ramdisk/LittleFS into SDRAM and jump to it. The binary must be linked for
-   exactly <loadaddr> (objcopy -O binary); entry = loadaddr + entry_off
-   (default 0). Caches are disabled in this port, so no cache maintenance is
-   needed. The payload runs on a dedicated 16KB stack and normally never
-   returns. */
-static void (*exec_entry)(void);
-static THD_WORKING_AREA(exec_wa, 16384U);
-
-static THD_FUNCTION(exec_thread, arg) {
-
-  (void)arg;
-  chRegSetThreadName("exec");
-  exec_entry();
-  chThdExit(MSG_OK);
-}
-
-static void cmd_exec(BaseSequentialStream *chp, int argc, char *argv[]) {
-  lfs_t *lfs;
-  lfs_file_t f;
-  lfs_ssize_t sz, n;
-  uint32_t addr, entry_off = 0U, done = 0U;
-  uint8_t buf[512U];
-  void (*entry)(void);
-
-  if (argc < 3U) {
-    chprintf(chp, "usage: exec <lfs path> <loadaddr hex> [entry_off]\r\n");
-    return;
-  }
-  if (!nand_lfs.mounted) {
-    chprintf(chp, "lfs not mounted\r\n");
-    return;
-  }
-  lfs = nand_lfs_handle(&nand_lfs);
-  addr = (uint32_t)strtoul(argv[2], NULL, 0);
-  if (argc >= 4U) {
-    entry_off = (uint32_t)strtoul(argv[3], NULL, 0);
-  }
-  /* Safety: target must be inside SDRAM and below the stack top. */
-  if (addr < 0x40000000U || addr >= 0x40000000U + IMX23_RAM_SIZE) {
-    chprintf(chp, "exec: 0x%08lx outside SDRAM\r\n", (unsigned long)addr);
-    return;
-  }
-  if (lfs_file_open(lfs, &f, argv[1], LFS_O_RDONLY) != LFS_ERR_OK) {
-    chprintf(chp, "exec: cannot open %s\r\n", argv[1]);
-    return;
-  }
-  sz = lfs_file_size(lfs, &f);
-  if (addr + (uint32_t)sz > 0x40000000U + IMX23_RAM_SIZE) {
-    chprintf(chp, "exec: image too big for SDRAM\r\n");
-    lfs_file_close(lfs, &f);
-    return;
-  }
-  while (done < (uint32_t)sz) {
-    n = lfs_file_read(lfs, &f, buf, sizeof(buf));
-    if (n <= 0) {
-      break;
-    }
-    memcpy((void *)(uintptr_t)(addr + done), buf, (size_t)n);
-    done += (uint32_t)n;
-  }
-  lfs_file_close(lfs, &f);
-  chprintf(chp, "exec: loaded %lu bytes at 0x%08lx, jumping to 0x%08lx\r\n",
-           (unsigned long)done, (unsigned long)addr,
-           (unsigned long)(addr + entry_off));
-  /* Drain the console TX so the message is out before we jump. */
-  if (!cli_syslog_flush()) {
-    chprintf(chp, "exec: console flush failed\r\n");
-    return;
-  }
-  /* Run the payload on a dedicated large stack (the shell thread's 1KB
-     working area is too small for a UI app). The payload normally never
-     returns; if it does, the thread exits and the shell resumes. */
-  exec_entry = (void (*)(void))(uintptr_t)(addr + entry_off);
-  chThdCreateStatic(exec_wa, sizeof(exec_wa), NORMALPRIO, exec_thread, NULL);
-  chThdSleepMilliseconds(100U);   /* let the payload start */
-  chprintf(chp, "exec: target returned\r\n");
-}
-
-#if IMX23_HELLO_SHELL_ONLY && defined(BOARD_ENC28J60)
-static void cmd_cp(BaseSequentialStream *chp, int argc, char *argv[]) {
-  bool force = false;
-  const char *src, *dst;
-
-  if (argc == 3 && strcmp(argv[0], "-f") == 0) {
-    force = true;
-    argc--;
-    argv++;
-  }
-  if (argc != 2) {
-    chprintf(chp, "usage: cp [-f] ram:<name> lfs:<path> | cp [-f] lfs:<path> ram:<name>\r\n");
-    return;
-  }
-  if (!nand_lfs.mounted) {
-    chprintf(chp, "cp: LittleFS not mounted\r\n");
-    return;
-  }
-  src = argv[0];
-  dst = argv[1];
-  if (strncmp(src, "ram:", 4U) == 0 && strncmp(dst, "lfs:", 4U) == 0) {
-    ramfs_copy_lfs(chp, nand_lfs_handle(&nand_lfs), true, src + 4, dst + 4,
-                   force);
-  }
-  else if (strncmp(src, "lfs:", 4U) == 0 && strncmp(dst, "ram:", 4U) == 0) {
-    ramfs_copy_lfs(chp, nand_lfs_handle(&nand_lfs), false, dst + 4, src + 4,
-                   force);
-  }
-  else {
-    chprintf(chp, "cp: use one ram: path and one lfs: path\r\n");
-  }
-}
-
-static void cmd_sha256sum(BaseSequentialStream *chp, int argc, char *argv[]) {
-  if (argc != 1) {
-    chprintf(chp, "usage: sha256sum ram:<name>|lfs:<path>\r\n");
-    return;
-  }
-  if (strncmp(argv[0], "ram:", 4U) == 0) {
-    ramfs_sha256sum(chp, NULL, argv[0] + 4, argv[0]);
-  }
-  else if (strncmp(argv[0], "lfs:", 4U) == 0) {
-    if (!nand_lfs.mounted) {
-      chprintf(chp, "sha256sum: LittleFS not mounted\r\n");
-      return;
-    }
-    ramfs_sha256sum(chp, nand_lfs_handle(&nand_lfs), argv[0] + 4, argv[0]);
-  }
-  else {
-    chprintf(chp, "sha256sum: use a ram: or lfs: path\r\n");
-  }
-}
-#endif
-
-/* lfs mount [format] | lfs ls [path] | lfs cat <path> | lfs write <path> <text> |
-   lfs rm <path> | lfs unmount                                             */
-static void cmd_lfs(BaseSequentialStream *chp, int argc, char *argv[]) {
-  lfs_t *lfs;
-  int rc;
-
-#if defined(NAND_REMAP_TEST)
-  if (argc == 1U && strcmp(argv[0], "remap-scan") == 0) {
-    if (nand_lfs.mounted) {
-      chprintf(chp, "unmount lfs before scanning\r\n");
-      return;
-    }
-    rc = nand_ensure();
-    if (rc == IMX23_NAND_OK) {
-      rc = nand_remap_test_scan(chp, &IMX23NAND1);
-    }
-    chprintf(chp, "remap scan: %s (%d)\r\n", rc == 0 ? "OK" : "FAILED", rc);
-    return;
-  }
-  if (argc >= 1U &&
-      (strcmp(argv[0], "remap-mount") == 0 ||
-       strcmp(argv[0], "remap-format") == 0)) {
-    bool format = strcmp(argv[0], "remap-format") == 0;
-
-    if ((format && (argc != 2U || strcmp(argv[1], "yes") != 0)) ||
-        (!format && argc != 1U)) {
-      chprintf(chp, "usage: lfs remap-mount | lfs remap-format yes\r\n");
-      return;
-    }
-    if (nand_lfs.mounted) {
-      chprintf(chp, "lfs already mounted\r\n");
-      return;
-    }
-    rc = nand_ensure();
-    if (rc == IMX23_NAND_OK) {
-      chprintf(chp, "experimental remap: physical blocks 8128-8191; disposable data only\r\n");
-      rc = nand_remap_test_mount(&nand_lfs, &IMX23NAND1, format);
-    }
-    chprintf(chp, "lfs remap: %s (%d)\r\n", rc == 0 ? "OK" : "FAILED", rc);
-    return;
-  }
-  if (argc >= 1U && strcmp(argv[0], "mount") == 0) {
-    chprintf(chp, "legacy mount disabled in remap test build\r\n");
-    return;
-  }
-#endif
-  if (argc < 1U) {
-    chprintf(chp, "usage: lfs mount [format]|ls [path]|cat <path>|write <path> <text>|rm <path>|unmount\r\n");
-    return;
-  }
-
-  if (strcmp(argv[0], "mount") == 0) {
-    static const uint8_t evk_nand_id[] = {0xecU, 0xd7U, 0xd5U,
-                                          0x29U, 0x38U, 0x41U};
-    bool format = (argc >= 2U && strcmp(argv[1], "format") == 0);
-    const imx23_nand_geo_t *g;
-    uint32_t base, blocks;
-
-    rc = nand_ensure();
-    if (rc != IMX23_NAND_OK) {
-      chprintf(chp, "nand init failed: %d\r\n", rc);
-      return;
-    }
-    base = lfs_base_lblock();
-    blocks = nand_bd_lblocks(&IMX23NAND1);
-    if (base >= blocks) {
-      chprintf(chp, "lfs mount: no blocks after boot reserve\r\n");
-      return;
-    }
-    g = imx23_nand_geo(&IMX23NAND1);
-    if (g->id_len >= sizeof(evk_nand_id) &&
-        memcmp(g->id, evk_nand_id, sizeof(evk_nand_id)) == 0) {
-      chprintf(chp, "WARNING: dist3 does not match this NAND's page pairs; power loss can corrupt data\r\n");
-      rc = nand_lfs_mount_dist3(&nand_lfs, &nand_bd, base, blocks - base,
-                                format);
-    }
-    else {
-      rc = nand_lfs_mount(&nand_lfs, &nand_bd, base, blocks - base, format);
-    }
-    chprintf(chp, "lfs mount: %s (%d)\r\n",
-             rc == LFS_ERR_OK ? "OK" : "FAILED", rc);
-    return;
-  }
-
-  if (!nand_lfs.mounted) {
-    chprintf(chp, "lfs not mounted\r\n");
-    return;
-  }
-  lfs = nand_lfs_handle(&nand_lfs);
-
-  if (strcmp(argv[0], "ls") == 0) {
-    const char *path = (argc >= 2U) ? argv[1] : "/";
-    lfs_dir_t dir;
-    struct lfs_info info;
-    rc = lfs_dir_open(lfs, &dir, path);
-    if (rc != LFS_ERR_OK) {
-      chprintf(chp, "ls %s: %d\r\n", path, rc);
-      return;
-    }
-    chprintf(chp, "%s:\r\n", path);
-    while ((rc = lfs_dir_read(lfs, &dir, &info)) > 0) {
-      chprintf(chp, "  %s %s %lu bytes\r\n",
-               info.type == LFS_TYPE_DIR ? "dir " : "file",
-               info.name, (unsigned long)info.size);
-    }
-    lfs_dir_close(lfs, &dir);
-    return;
-  }
-
-  if (strcmp(argv[0], "cat") == 0 && argc >= 2U) {
-    lfs_file_t f;
-    uint8_t buf[128];
-    lfs_ssize_t n;
-    rc = lfs_file_open(lfs, &f, argv[1], LFS_O_RDONLY);
-    if (rc != LFS_ERR_OK) {
-      chprintf(chp, "cat %s: %d\r\n", argv[1], rc);
-      return;
-    }
-    while ((n = lfs_file_read(lfs, &f, buf, sizeof(buf))) > 0) {
-      streamWrite(chp, buf, (size_t)n);
-    }
-    chprintf(chp, "\r\n");
-    lfs_file_close(lfs, &f);
-    return;
-  }
-
-  if (strcmp(argv[0], "write") == 0 && argc >= 3U) {
-    lfs_file_t f;
-    rc = lfs_file_open(lfs, &f, argv[1], LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC);
-    if (rc != LFS_ERR_OK) {
-      chprintf(chp, "write %s: %d\r\n", argv[1], rc);
-      return;
-    }
-    {
-      int i;
-      for (i = 2; i < argc; i++) {
-        lfs_file_write(lfs, &f, argv[i], (lfs_size_t)strlen(argv[i]));
-        if (i + 1 < argc) {
-          lfs_file_write(lfs, &f, " ", 1U);
-        }
-      }
-      lfs_file_write(lfs, &f, "\r\n", 2U);
-    }
-    lfs_file_close(lfs, &f);
-    chprintf(chp, "wrote %s\r\n", argv[1]);
-    return;
-  }
-
-  if (strcmp(argv[0], "rm") == 0 && argc >= 2U) {
-    rc = lfs_remove(lfs, argv[1]);
-    chprintf(chp, "rm %s: %d\r\n", argv[1], rc);
-    return;
-  }
-
-  if (strcmp(argv[0], "unmount") == 0) {
-    rc = nand_lfs_unmount(&nand_lfs);
-    chprintf(chp, "lfs unmount: %d\r\n", rc);
-    return;
-  }
-
-  chprintf(chp, "usage: lfs mount [format]|ls [path]|cat <path>|write <path> <text>|rm <path>|unmount\r\n");
-}
-
-/*
- * "sbtool [lfs-in [lfs-out]]" - repack a firmware image for NAND boot.
- *
- * The distributed image is AES-128-CBC (zero IV) encrypted with the
- * well-known all-zero key. sbtool decrypts it with that key and
- * re-encrypts it with the device-unique DCP key (OTP-derived) into the
- * output file (AES-128-CBC, zero IV). Feed the output file to
- * kobs-ng/elftosb on the host to build the .sb bootstream that programs
- * NAND flash; the BootROM/DCP on this device decrypts it with the same
- * unique key.
- *
- * Defaults: in = update.bin, out =
- * update_enc.bin.
- */
-static void cmd_sbtool(BaseSequentialStream *chp, int argc, char *argv[]) {
-  static const uint8_t zero_key[16] = { 0 };
-  const char *in_name  = (argc >= 1U) ? argv[0] : "update.bin";
-  const char *out_name = (argc >= 2U) ? argv[1] : "update_enc.bin";
-  uint8_t *in = NULL, *tmp = NULL, *out = NULL;
-  uint8_t iv_in[16], iv_out[16];
-  lfs_file_t fi, fo;
-  lfs_ssize_t n;
-  uint32_t total = 0U;
-  int rc = MXS_DCP_OK;
-
-  if (!nand_lfs.mounted) {
-    chprintf(chp, "lfs not mounted\r\n");
-    return;
-  }
-  if (mxs_dcp_init(&MXSDCP1) != MXS_DCP_OK) {
-    chprintf(chp, "dcp init failed\r\n");
-    return;
-  }
-
-  in  = malloc(MXS_DCP_CHUNK);
-  tmp = malloc(MXS_DCP_CHUNK);
-  out = malloc(MXS_DCP_CHUNK);
-  if (in == NULL || tmp == NULL || out == NULL) {
-    chprintf(chp, "out of memory\r\n");
-    goto done;
-  }
-  if (lfs_file_open(&nand_lfs.lfs, &fi, in_name, LFS_O_RDONLY) != LFS_ERR_OK) {
-    chprintf(chp, "cannot open %s\r\n", in_name);
-    rc = MXS_DCP_ERR_HW;
-    goto done;
-  }
-  if (lfs_file_open(&nand_lfs.lfs, &fo, out_name,
-                    LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC) != LFS_ERR_OK) {
-    chprintf(chp, "cannot create %s\r\n", out_name);
-    lfs_file_close(&nand_lfs.lfs, &fi);
-    rc = MXS_DCP_ERR_HW;
-    goto done;
-  }
-
-  memset(iv_in, 0, sizeof(iv_in));      /* CBC, zero IV on both sides */
-  memset(iv_out, 0, sizeof(iv_out));
-  while ((n = lfs_file_read(&nand_lfs.lfs, &fi, in, MXS_DCP_CHUNK)) > 0) {
-    uint32_t len = (uint32_t)n;
-    uint32_t pad = (16U - (len % 16U)) % 16U;
-    uint8_t ct_blk[16];
-
-    if (pad != 0U) {                    /* pad final chunk to AES block */
-      memset(in + len, 0xFF, pad);
-      len += pad;
-    }
-    memcpy(ct_blk, in + len - 16U, 16U);  /* save last ciphertext block */
-    /* decrypt with the zero distribution key (input CBC chain) */
-    rc = mxs_dcp_aes128(&MXSDCP1, in, tmp, len, zero_key,
-                          MXS_DCP_KEY_SLOT(0), false, true, iv_in);
-    if (rc != MXS_DCP_OK) {
-      break;
-    }
-    /* re-encrypt with the device-unique key (output CBC chain) */
-    rc = mxs_dcp_aes128(&MXSDCP1, tmp, out, len, NULL,
-                          MXS_DCP_KEY_UNIQUE, true, true, iv_out);
-    if (rc != MXS_DCP_OK) {
-      break;
-    }
-    if (lfs_file_write(&nand_lfs.lfs, &fo, out, len) != (lfs_ssize_t)len) {
-      rc = MXS_DCP_ERR_HW;
-      break;
-    }
-    total += len;
-    memcpy(iv_in, ct_blk, 16U);
-    memcpy(iv_out, out + len - 16U, 16U);
-  }
-  if (n < 0) {
-    rc = MXS_DCP_ERR_HW;              /* read error */
-  }
-  lfs_file_close(&nand_lfs.lfs, &fo);
-  lfs_file_close(&nand_lfs.lfs, &fi);
-
-  chprintf(chp, "sbtool %s -> %s: %s, %lu bytes (AES-128-CBC zero key -> "
-           "device-unique DCP key)\r\n",
-           in_name, out_name, rc == MXS_DCP_OK ? "OK" : "FAILED",
-           (unsigned long)total);
-
-done:
-  free(in);
-  free(tmp);
-  free(out);
-}
 #endif /* BOARD_IMX23_EVK */
 
 /*
@@ -1664,6 +1428,26 @@ extern void gdb_usb_inspect_command(BaseSequentialStream *chp, int argc,
                                     char *argv[]);
 #endif
 
+#if defined(NAND_DHARA) && defined(BOARD_ENC28J60)
+static void cmd_nand_serialized(BaseSequentialStream *chp, int argc, char *argv[]) {
+  chMtxLock(&dhara_fs_mutex);
+  cmd_nand(chp, argc, argv);
+  chMtxUnlock(&dhara_fs_mutex);
+}
+
+static void cmd_tftp_serialized(BaseSequentialStream *chp, int argc, char *argv[]) {
+  chMtxLock(&dhara_fs_mutex);
+  imx23_enc_cmd_tftp(chp, argc, argv);
+  chMtxUnlock(&dhara_fs_mutex);
+}
+
+static void cmd_ramfs_serialized(BaseSequentialStream *chp, int argc, char *argv[]) {
+  chMtxLock(&dhara_fs_mutex);
+  ramfs_cmd(chp, argc, argv);
+  chMtxUnlock(&dhara_fs_mutex);
+}
+#endif
+
 static const ShellCommand commands[] = {
   { "devmem", cli_cmd_devmem },
   CLI_SYSLOG_SHELL_CMD
@@ -1685,10 +1469,25 @@ static const ShellCommand commands[] = {
   { "touchstat", cmd_touchstat },
   { "adc", cmd_adc },
   { "nandprobe", cmd_nandprobe },
+#if defined(NAND_DHARA) && defined(BOARD_ENC28J60)
+  { "nand", cmd_nand_serialized },
+#else
   { "nand", cmd_nand },
-  { "lfs", cmd_lfs },
+#endif
+#if defined(NAND_DHARA)
+  { "dhara", cmd_dhara },
+#endif
 #if defined(BOARD_ENC28J60)
+#if defined(NAND_DHARA)
   { "cp", cmd_cp },
+  { "ls", cmd_ls },
+  { "dir", cmd_ls },
+  { "mkdir", cmd_mkdir },
+  { "rmdir", cmd_rmdir },
+  { "rm", cmd_rm },
+  { "cat", cmd_cat },
+  { "mv", cmd_mv },
+#endif
   { "sha256sum", cmd_sha256sum },
   { "encprobe", imx23_enc_cmd_probe },
   { "encarp", imx23_enc_cmd_arp_probe },
@@ -1696,8 +1495,13 @@ static const ShellCommand commands[] = {
   { "ifconfig", imx23_enc_cmd_ifconfig },
   { "arp", imx23_enc_cmd_arp },
   { "ping", imx23_enc_cmd_ping },
+#if defined(NAND_DHARA)
+  { "tftp", cmd_tftp_serialized },
+  { "ramfs", cmd_ramfs_serialized },
+#else
   { "tftp", imx23_enc_cmd_tftp },
   { "ramfs", ramfs_cmd },
+#endif
   { "settings", imx23_settings_cmd },
 #endif
 #endif
@@ -1711,11 +1515,8 @@ static const ShellCommand commands[] = {
   { "backlight", cmd_backlight },
   { "pxp", cmd_pxp },
   { "nand", cmd_nand },
-  { "lfs", cmd_lfs },
-  { "exec", cmd_exec },
   { "adc", cmd_adc },
   { "keypad", cmd_keypad },
-  { "sbtool", cmd_sbtool },
 #endif
   { "dcp", cmd_dcp },
 #if HAL_USE_USB

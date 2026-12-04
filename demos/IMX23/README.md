@@ -177,13 +177,12 @@ The SHA-256 is printed after a download; compare it with a trusted host-side
 checksum before using a file. Timeout and retransmission recovery remain
 unvalidated on hardware.
 Neither the RAM filesystem nor the download command writes NAND.
-After `lfs mount`, use `cp ram:<name> lfs:<path>` or
-`cp lfs:<path> ram:<name>` for binary copies between the two filesystems.
-RAM names refer to the volume root. Existing destinations are refused unless
+After `dhara mount`, use `cp ram:<name> nand:<name>` or
+`cp nand:<name> ram:<name>` for binary copies between the two filesystems.
+Names refer to the volume root. Existing destinations are refused unless
 `cp -f` is used; forced copies truncate the destination, which may be lost if
-the copy fails. `sha256sum ram:<name>` and `sha256sum lfs:<path>` calculate
-file checksums (mount LittleFS first). LittleFS on this NAND is not
-power-loss safe.
+the copy fails. `sha256sum ram:<name>` and `sha256sum nand:<name>` calculate
+file checksums.
 FatFs sources are supplied by ChibiOS as `ext/fatfs-0.14b_patched.7z` and
 must be extracted under `ChibiOS/ext/fatfs/` before building this image.
 
@@ -340,8 +339,7 @@ with slot 0 empty. The full demo does not mount NAND automatically, and its
 `nand bootwrite <file> [slot]` and `nand bootslot` commands are available
 only in the shell (`bootwrite` reads a file staged in the RAM filesystem with
 `tftp get`). The ROM layout uses search exponent 1 (2-block search areas, one
-block per stride), followed by two 32 MiB bootstream slots from block 12. The
-NAND-backed TFTP service therefore does not start automatically either.
+block per stride), followed by two 32 MiB bootstream slots from block 12.
 In the shell-only EVK build, `nandprobe` initializes the controller and
 reports the ID and decoded geometry without scanning. `nandprobe scan`
 also scans the factory markers and reads the first two OOB areas and page 0
@@ -363,29 +361,50 @@ images; `nand scrub full yes` also reads every page after erasing it.
 erase or read check does not prove that a factory-bad block is reliable.
 Scrubbing can permanently lose factory bad-block information.
 
-The current LittleFS adapter uses a logical map of good blocks. If the
-bad-block set changes, logical addresses can shift on rescan or reboot,
-including the filesystem base after the boot reserve. Do not rely on this
-mapping for persistent data until stable bad-block mapping is implemented.
-The adapter accepts an explicit logical block count; this demo still assigns
-the entire area after the boot reserve to LittleFS.
-An explicit `lfs mount format` only formats after a corruption result, not
-after an I/O error.
+The EVK shell uses FatFs over Dhara for a disposable NAND volume. Extract
+`os/various/dhara-0e083ded62b9.zip` into `os/various` before building;
+the archive is pinned to commit `0e083ded62b911dc1eca1ee99176342541af95c5`.
+FatFs must also be extracted as described above. The default EVK shell build
+enables this integration; use `NAND_DHARA=0` to omit it.
 
-On the EVK's K9LBG08U0D, LittleFS uses the Linux `dist3` group-zero page
-mapping, exposing half of each physical erase block. This changes the on-flash
-layout; existing volumes using the previous mapping are incompatible. **This
-mapping does not match the chip's paired-page table:** a power interruption can
-corrupt previously written pages. Page skipping and retry after interruption
-are also not validated. Do not rely on this mode for persistent data.
+The test volume occupies physical blocks 8128–8191, overlapping any earlier
+volume there. `dhara format yes` erases good blocks in that range and creates
+a new filesystem. It does not erase the ROM boot area. `dhara mount` opens an
+existing volume and never formats it; `dhara unmount` synchronizes and closes
+it. Other commands are `dhara ls`, `dhara write <file> <text>`,
+`dhara cat <file>` and `dhara rm <file>`.
 
-For disposable EVK experiments only, build with `NAND_REMAP_TEST=1` and a
-fresh build directory. This selects physical blocks 8128–8191, overlapping the
-legacy LittleFS volume; it can destroy data there. Boot blocks 0–143 are not
-part of the test partition. The test build disables the legacy `lfs mount`.
-`lfs remap-scan` reads every page and reports non-FF pages and bad blocks; an
-all-FF result does not prove that a page was never programmed.
-`lfs remap-format yes` destructively initializes a new remap and LittleFS
-volume; after unmount or reboot use `lfs remap-mount` to reopen it without
-formatting. The remap is experimental, has no permanent data mirror, and has
-not been qualified for power failures or metadata wear. Use disposable data.
+The shell also provides `ls` (`dir` is an alias), `cp [-f]`, `mkdir`,
+`rmdir`, `rm`, `cat`, `mv`, and `sha256sum`. Paths use `ram:` or `nand:`
+and may contain subdirectories. `ls` without a path lists the RAM root.
+For example:
+
+```
+dhara mount
+mkdir nand:/backup
+cp ram:/image.bin nand:/backup
+ls nand:/backup
+sha256sum nand:/backup/image.bin
+cp nand:/backup/image.bin ram:/copy.bin
+```
+
+`cp` refuses to overwrite unless `-f` is supplied; it cannot copy a file
+onto itself. `rm` removes files, `rmdir` removes empty directories, and `mv`
+works within one volume. The RAM root name `TFTP.TMP` is reserved for TFTP.
+
+Dhara uses the existing `dist3` group-zero mapping: 64 logical pages per
+128-page physical block. The fixed FatFs geometry exposes 1536 4096-byte
+sectors (6 MiB) and checks the available Dhara capacity on open. The
+512-byte RAM volume remains separate. These formats are not compatible with
+earlier LittleFS or custom-remap volumes.
+
+This is experimental. A binary file survived a remount and software reset on
+the EVK, but power cuts and page-skipping behavior have not been qualified.
+FAT metadata updates can be corrupted by power loss even when Dhara preserves
+individual sectors. An apparently erased page is conservatively considered
+used during Dhara recovery; that policy is not proof of crash safety.
+The reusable bindings in `os/various/dhara_bindings` provide sector access,
+FatFs disk-I/O helpers and an optional LittleFS block adapter. The LittleFS
+adapter is not included in the Hello image. Applications must supply NAND
+callbacks, set up filesystem buffers and locking, and synchronize before
+closing the Dhara binding.

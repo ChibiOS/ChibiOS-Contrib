@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 typedef uint32_t systime_t;
+typedef struct BaseSequentialStream BaseSequentialStream;
 #define CH_CFG_ST_FREQUENCY 1000U
 #define osalDbgCheck(c) assert(c)
 #define osalDbgAssert(c, msg) assert(c)
@@ -17,6 +18,8 @@ typedef uint32_t systime_t;
 systime_t chVTGetSystemTimeX(void);
 void *chHeapAlloc(void *heap, size_t size);
 void chHeapFree(void *p);
+size_t streamWrite(BaseSequentialStream *stream, const uint8_t *data,
+                   size_t size);
 void imx23_iomux_set_pad(uint32_t bank, uint32_t pin, uint32_t function,
                          uint32_t drive);
 

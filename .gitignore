@@ -40,6 +40,9 @@ build
 /testhal/IMX23/NAND/test_lfs_integration_mlc
 /testhal/IMX23/NAND/test_nand
 /testhal/IMX23/NAND/test_nand_lfs
+/testhal/IMX23/NAND/test_nand_dhara_adapter
+/testhal/IMX23/NAND/test_fatfs_ram
 /testhal/IMX23/USB/test_rndis
 /testhal/IMX23/USB/test_rndis_composite
+/os/various/dhara-0e083ded62b9/
 Testing/

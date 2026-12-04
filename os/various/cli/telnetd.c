@@ -47,7 +47,9 @@
 #define OPT_SGA                 3U    /* suppress go ahead              */
 #define OPT_LINEMODE            34U
 
+#if !defined(TELNETD_STACKSIZE)
 #define TELNETD_STACKSIZE       2048U
+#endif
 
 /*===========================================================================*/
 /* Module local types.                                                       */

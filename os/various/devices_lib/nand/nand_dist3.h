@@ -8,14 +8,13 @@
         http://www.apache.org/licenses/LICENSE-2.0
 */
 
-#ifndef NAND_REMAP_TEST_H
-#define NAND_REMAP_TEST_H
+#ifndef NAND_DIST3_H
+#define NAND_DIST3_H
 
-#include "imx23_gpmi_nand.h"
-#include "nand_lfs.h"
+#include <stdint.h>
 
-int nand_remap_test_mount(nand_lfs_t *volume, IMX23NANDDriver *nand,
-                          bool format);
-int nand_remap_test_scan(BaseSequentialStream *chp, IMX23NANDDriver *nand);
+static inline uint32_t nand_dist3_page(uint32_t page) {
+  return page == 0U ? 0U : 2U * page - 1U;
+}
 
 #endif

@@ -18,14 +18,12 @@
 #define IMX23_DEMO_RAMFS_H
 
 #include "hal.h"
-#include "lfs.h"
 
 void ramfs_cmd(BaseSequentialStream *chp, int argc, char *argv[]);
 void ramfs_cmd_tftp(BaseSequentialStream *chp, int argc, char *argv[]);
-void ramfs_copy_lfs(BaseSequentialStream *chp, lfs_t *lfs, bool ram_to_lfs,
-                    const char *ram_name, const char *lfs_name, bool force);
-void ramfs_sha256sum(BaseSequentialStream *chp, lfs_t *lfs,
-                     const char *name, const char *display_name);
+bool ramfs_ensure(BaseSequentialStream *chp);
+void ramfs_sha256sum(BaseSequentialStream *chp, const char *path,
+                     const char *display_name);
 
 /* Sequential reader for consumers such as the NAND boot writer. */
 bool ramfs_file_open(BaseSequentialStream *chp, const char *name,

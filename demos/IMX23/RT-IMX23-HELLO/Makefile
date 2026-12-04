@@ -28,9 +28,12 @@ BOARD ?= IMX23_EVK
 # TODO: re-enable the LCD/LVGL/touch build (SHELL_ONLY=0) once NAND bring-up
 # is done; it is off by default for now.
 SHELL_ONLY ?= 1
-ifeq ($(NAND_REMAP_TEST),1)
+ifeq ($(BOARD)-$(SHELL_ONLY),IMX23_EVK-1)
+NAND_DHARA ?= 1
+endif
+ifeq ($(NAND_DHARA),1)
 ifneq ($(BOARD)-$(SHELL_ONLY),IMX23_EVK-1)
-$(error NAND_REMAP_TEST requires BOARD=IMX23_EVK SHELL_ONLY=1)
+$(error NAND_DHARA requires BOARD=IMX23_EVK SHELL_ONLY=1)
 endif
 endif
 ifeq ($(GDB_USB_EXECUTE),1)
@@ -82,17 +85,13 @@ ALLINC += drivers
 # Generic matrix keypad (devices_lib/keypad).
 include $(CHIBIOS_CONTRIB)/os/various/devices_lib/keypad/keypad.mk
 
-# Generic NAND support (chip DB + LittleFS binding, devices_lib/nand).
+# Generic NAND chip database.
 # The i.MX23 GPMI+BCH controller driver and the ROM boot writer are part of
 # the port (os/hal/ports/IMX23/IMX23xx, see platform.mk).
-include $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand/nand.mk
+ALLCSRC += $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand/nand_chips.c
+ALLINC += $(CHIBIOS_CONTRIB)/os/various/devices_lib/nand
 
-# LittleFS itself.
-ALLCSRC += $(CHIBIOS)/ext/littlefs/lfs.c \
-           $(CHIBIOS)/ext/littlefs/lfs_util.c
-ALLINC += $(CHIBIOS)/ext/littlefs
-
-# TLSF constant-time allocator (used by littlefs via USE_TLSF_HEAP).
+# TLSF constant-time allocator.
 # Newlib syscall stubs (tlsf error paths call printf -> newlib stdio).
 include $(CHIBIOS_CONTRIB)/os/various/tlsf_bindings/tlsf.mk
 include $(CHIBIOS)/os/various/newlib_bindings/newlib.mk
@@ -111,7 +110,6 @@ ALLINC += $(MBEDTLS)/include
 
 # Optional network services.
 ALLCSRC += $(CHIBIOS_CONTRIB)/os/various/cli/telnetd.c \
-           $(CHIBIOS_CONTRIB)/os/various/cli/tftpd_lfs.c \
            $(CHIBIOS_CONTRIB)/os/various/cli/sio_sio.c
 
 # CLI command collections (os/various/cli): cli helpers, devmem, plus the
@@ -158,8 +156,10 @@ CSRC = $(ALLCSRC) \
        settings.c \
        $(CHIBIOS_CONTRIB)/os/various/ramdisk.c
 
-ifeq ($(NAND_REMAP_TEST),1)
-CSRC += nand_remap_test.c
+ifeq ($(NAND_DHARA),1)
+include $(CHIBIOS_CONTRIB)/os/various/dhara_bindings/dhara.mk
+include $(CHIBIOS_CONTRIB)/os/various/dhara_bindings/dhara_fatfs.mk
+CSRC += nand_dhara.c fatfs_shell.c
 endif
 
 ifeq ($(BOOT_TRACE),1)
@@ -273,10 +273,10 @@ TOPT = -marm -DTHUMB
 CWARN = -Wall -Wextra -Wundef -Wstrict-prototypes
 CPPWARN = -Wall -Wextra -Wundef
 # mbedTLS config for the RAM filesystem SHA-256 command.
-UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DLFS_NO_DEBUG=1 -DLFS_NO_WARN=1 -DLFS_CONFIG=nand_lfs_config.h -DUSE_TLSF_HEAP=1 -DMBEDTLS_CONFIG_FILE=\"cfg/mbedtls_config.h\"
+UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DUSE_TLSF_HEAP=1 -DMBEDTLS_CONFIG_FILE=\"cfg/mbedtls_config.h\"
 UDEFS += -DIMX23_HELLO_SHELL_ONLY=$(SHELL_ONLY)
-ifeq ($(NAND_REMAP_TEST),1)
-UDEFS += -DNAND_REMAP_TEST=1
+ifeq ($(NAND_DHARA),1)
+UDEFS += -DNAND_DHARA=1 -DTELNETD_STACKSIZE=8192U
 endif
 UDEFS += -DSHELL_USE_HISTORY=TRUE -DSHELL_USE_ESC_SEQ=TRUE -DSHELL_MAX_ARGUMENTS=6 -DSHELL_USE_COMPLETION=TRUE
 ifeq ($(BOOT_TRACE),1)

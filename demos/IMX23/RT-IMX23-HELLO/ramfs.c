@@ -67,6 +67,10 @@ static bool ramfs_ready(BaseSequentialStream *chp) {
   return true;
 }
 
+bool ramfs_ensure(BaseSequentialStream *chp) {
+  return ramfs_ready(chp);
+}
+
 static bool ramfs_name_valid(const char *name) {
   return name[0] != '\0' && strcmp(name, ".") != 0 &&
          strcmp(name, "..") != 0 && strcasecmp(name, TFTP_TEMP_NAME) != 0 &&
@@ -74,220 +78,50 @@ static bool ramfs_name_valid(const char *name) {
          strchr(name, ':') == NULL && strlen(name) <= FF_MAX_LFN;
 }
 
-void ramfs_copy_lfs(BaseSequentialStream *chp, lfs_t *lfs, bool ram_to_lfs,
-                    const char *ram_name, const char *lfs_name, bool force) {
-  struct copy_state {
-    FIL ram_file;
-    lfs_file_t lfs_file;
-    uint8_t buffer[512];
-  } *state;
-  bool ram_open = false, lfs_open = false, destination_open = false;
-  bool success = false;
-  FRESULT fr;
-  int rc;
-  uint32_t total = 0U;
-
-  if (!ramfs_name_valid(ram_name) || lfs_name[0] == '\0') {
-    chprintf(chp, "cp: invalid file name\r\n");
-    return;
-  }
-  if (!ramfs_ready(chp)) {
-    return;
-  }
-  state = chHeapAlloc(NULL, sizeof(*state));
-  if (state == NULL) {
-    chprintf(chp, "cp: out of memory\r\n");
-    return;
-  }
-
-  if (ram_to_lfs) {
-    fr = f_open(&state->ram_file, ram_name, FA_READ);
-    if (fr != FR_OK) {
-      chprintf(chp, "cp: RAM source open failed: %d\r\n", (int)fr);
-      goto done;
-    }
-    ram_open = true;
-    rc = lfs_file_open(lfs, &state->lfs_file, lfs_name,
-                       LFS_O_WRONLY | LFS_O_CREAT |
-                       (force ? LFS_O_TRUNC : LFS_O_EXCL));
-    if (rc != LFS_ERR_OK) {
-      chprintf(chp, "cp: LittleFS destination open failed: %d\r\n", rc);
-      goto done;
-    }
-    lfs_open = true;
-  }
-  else {
-    rc = lfs_file_open(lfs, &state->lfs_file, lfs_name, LFS_O_RDONLY);
-    if (rc != LFS_ERR_OK) {
-      chprintf(chp, "cp: LittleFS source open failed: %d\r\n", rc);
-      goto done;
-    }
-    lfs_open = true;
-    fr = f_open(&state->ram_file, ram_name,
-                FA_WRITE | (force ? FA_CREATE_ALWAYS : FA_CREATE_NEW));
-    if (fr != FR_OK) {
-      chprintf(chp, "cp: RAM destination open failed: %d\r\n", (int)fr);
-      goto done;
-    }
-    ram_open = true;
-  }
-  destination_open = true;
-
-  for (;;) {
-    lfs_ssize_t n;
-    UINT count;
-
-    if (ram_to_lfs) {
-      fr = f_read(&state->ram_file, state->buffer, sizeof(state->buffer),
-                  &count);
-      if (fr != FR_OK) {
-        chprintf(chp, "cp: RAM read failed: %d\r\n", (int)fr);
-        goto done;
-      }
-      if (count == 0U) {
-        break;
-      }
-      n = lfs_file_write(lfs, &state->lfs_file, state->buffer, count);
-      if (n != (lfs_ssize_t)count) {
-        chprintf(chp, "cp: LittleFS write failed: %ld (%u bytes requested)\r\n",
-                 (long)n, (unsigned)count);
-        goto done;
-      }
-      total += count;
-    }
-    else {
-      n = lfs_file_read(lfs, &state->lfs_file, state->buffer,
-                        sizeof(state->buffer));
-      if (n < 0) {
-        chprintf(chp, "cp: LittleFS read failed: %ld\r\n", (long)n);
-        goto done;
-      }
-      if (n == 0) {
-        break;
-      }
-      fr = f_write(&state->ram_file, state->buffer, (UINT)n, &count);
-      if (fr != FR_OK || count != (UINT)n) {
-        chprintf(chp, "cp: RAM write failed: %d (%u/%lu bytes)\r\n",
-                 (int)fr, (unsigned)count, (unsigned long)n);
-        goto done;
-      }
-      total += count;
-    }
-  }
-  success = true;
-
-done:
-  if (ram_open) {
-    fr = f_close(&state->ram_file);
-    if (fr != FR_OK) {
-      chprintf(chp, "cp: RAM close failed: %d\r\n", (int)fr);
-      success = false;
-    }
-  }
-  if (lfs_open) {
-    rc = lfs_file_close(lfs, &state->lfs_file);
-    if (rc != LFS_ERR_OK) {
-      chprintf(chp, "cp: LittleFS close failed: %d\r\n", rc);
-      success = false;
-    }
-  }
-  if (!success && destination_open) {
-    if (ram_to_lfs) {
-      rc = lfs_remove(lfs, lfs_name);
-      if (rc != LFS_ERR_OK) {
-        chprintf(chp, "cp: cannot remove partial LittleFS file: %d\r\n", rc);
-      }
-    }
-    else {
-      fr = f_unlink(ram_name);
-      if (fr != FR_OK) {
-        chprintf(chp, "cp: cannot remove partial RAM file: %d\r\n", (int)fr);
-      }
-    }
-  }
-  if (success) {
-    chprintf(chp, "cp: copied %lu bytes\r\n", (unsigned long)total);
-  }
-  chHeapFree(state);
-}
-
-static void file_sha256(BaseSequentialStream *chp, lfs_t *lfs, const char *name,
+static void file_sha256(BaseSequentialStream *chp, const char *path,
                         const char *display_name, bool standard_output) {
   struct sha256_state {
-    union {
-      FIL ram;
-      lfs_file_t lfs;
-    } file;
+    FIL file;
     mbedtls_sha256_context sha;
     uint8_t buffer[512], digest[32];
   } *state;
   const char *command = standard_output ? "sha256sum" : "ramfs";
-  int rc, read_rc = 0, close_rc;
-  unsigned i;
+  FRESULT read_rc = FR_OK, close_rc;
+  int rc;
+  UINT count;
 
-  if (lfs == NULL && !ramfs_ready(chp)) {
-    return;
-  }
   state = chHeapAlloc(NULL, sizeof(*state));
   if (state == NULL) {
     chprintf(chp, "%s: out of memory\r\n", command);
     return;
   }
-  if (lfs == NULL) {
-    rc = (int)f_open(&state->file.ram, name, FA_READ);
-  }
-  else {
-    rc = lfs_file_open(lfs, &state->file.lfs, name, LFS_O_RDONLY);
-  }
-  if (rc != 0) {
-    chprintf(chp, "%s: open %s failed: %d\r\n", command, display_name, rc);
+  read_rc = f_open(&state->file, path, FA_READ);
+  if (read_rc != FR_OK) {
+    chprintf(chp, "%s: open %s failed: %d\r\n", command, display_name,
+             (int)read_rc);
     chHeapFree(state);
     return;
   }
   mbedtls_sha256_init(&state->sha);
   rc = mbedtls_sha256_starts(&state->sha, 0);
   while (rc == 0) {
-    size_t count;
-    if (lfs == NULL) {
-      UINT n = 0U;
-      read_rc = (int)f_read(&state->file.ram, state->buffer,
-                            sizeof(state->buffer), &n);
-      count = (size_t)n;
-    }
-    else {
-      lfs_ssize_t n = lfs_file_read(lfs, &state->file.lfs, state->buffer,
-                                    sizeof(state->buffer));
-      read_rc = n < 0 ? (int)n : 0;
-      count = n < 0 ? 0U : (size_t)n;
-    }
-    if (read_rc != 0 || count == 0U) {
-      break;
-    }
+    read_rc = f_read(&state->file, state->buffer, sizeof(state->buffer), &count);
+    if (read_rc != FR_OK || count == 0U) break;
     rc = mbedtls_sha256_update(&state->sha, state->buffer, count);
   }
-  if (rc == 0 && read_rc == 0) {
+  if (rc == 0 && read_rc == FR_OK) {
     rc = mbedtls_sha256_finish(&state->sha, state->digest);
   }
   mbedtls_sha256_free(&state->sha);
-  close_rc = lfs == NULL ? (int)f_close(&state->file.ram) :
-             lfs_file_close(lfs, &state->file.lfs);
-  if (rc != 0 || read_rc != 0 || close_rc != 0) {
+  close_rc = f_close(&state->file);
+  if (rc != 0 || read_rc != FR_OK || close_rc != FR_OK) {
     chprintf(chp, "%s: sha256 failed: %d (read %d, close %d)\r\n",
-             command, rc, read_rc, close_rc);
+             command, rc, (int)read_rc, (int)close_rc);
   }
   else {
-    static const char hex[] = "0123456789abcdef";
-    if (!standard_output) {
-      chprintf(chp, "SHA256 ");
-    }
-    for (i = 0U; i < sizeof(state->digest); i++) {
-      unsigned byte = state->digest[i];
-      if (standard_output) {
-        chprintf(chp, "%c%c", hex[byte >> 4], hex[byte & 15U]);
-      }
-      else {
-        chprintf(chp, "%02x", byte);
-      }
+    if (!standard_output) chprintf(chp, "SHA256 ");
+    for (unsigned i = 0U; i < sizeof(state->digest); i++) {
+      chprintf(chp, "%02x", (unsigned)state->digest[i]);
     }
     chprintf(chp, "  %s\r\n", display_name);
   }
@@ -295,16 +129,16 @@ static void file_sha256(BaseSequentialStream *chp, lfs_t *lfs, const char *name,
 }
 
 static void ramfs_sha256(BaseSequentialStream *chp, const char *name) {
-  file_sha256(chp, NULL, name, name, false);
+  char path[FF_MAX_LFN + 4U];
+  if (!ramfs_name_valid(name) || !ramfs_ready(chp)) return;
+  memcpy(path, "0:/", 3U);
+  strcpy(path + 3, name);
+  file_sha256(chp, path, name, false);
 }
 
-void ramfs_sha256sum(BaseSequentialStream *chp, lfs_t *lfs, const char *name,
+void ramfs_sha256sum(BaseSequentialStream *chp, const char *path,
                      const char *display_name) {
-  if ((lfs == NULL && !ramfs_name_valid(name)) || name[0] == '\0') {
-    chprintf(chp, "sha256sum: invalid file name\r\n");
-    return;
-  }
-  file_sha256(chp, lfs, name, display_name, true);
+  file_sha256(chp, path, display_name, true);
 }
 
 static FIL reader_file;
@@ -445,7 +279,7 @@ void ramfs_cmd_tftp(BaseSequentialStream *chp, int argc, char *argv[]) {
   ip_addr_t address;
   struct netconn *conn = NULL;
   struct netbuf *packet = NULL;
-  FIL file;
+  FIL *file;
   FILINFO info;
   uint8_t buf[TFTP_BLOCK_SIZE + 5U], request[FF_MAX_LFN + 9U], ack[4];
   u16_t request_len, port = 69U, expected = 1U;
@@ -484,9 +318,15 @@ void ramfs_cmd_tftp(BaseSequentialStream *chp, int argc, char *argv[]) {
     chprintf(chp, "tftp: cannot inspect destination: %d\r\n", (int)rc);
     return;
   }
-  rc = f_open(&file, TFTP_TEMP_NAME, FA_WRITE | FA_CREATE_ALWAYS);
+  file = chHeapAlloc(NULL, sizeof(*file));
+  if (file == NULL) {
+    chprintf(chp, "tftp: out of memory\r\n");
+    return;
+  }
+  rc = f_open(file, TFTP_TEMP_NAME, FA_WRITE | FA_CREATE_ALWAYS);
   if (rc != FR_OK) {
     chprintf(chp, "tftp: cannot create temporary file: %d\r\n", (int)rc);
+    chHeapFree(file);
     return;
   }
   opened = true;
@@ -566,7 +406,7 @@ void ramfs_cmd_tftp(BaseSequentialStream *chp, int argc, char *argv[]) {
     peer_set = true;
     if (block == expected) {
       UINT written;
-      rc = f_write(&file, &buf[4], len - 4U, &written);
+      rc = f_write(file, &buf[4], len - 4U, &written);
       if (rc != FR_OK || written != len - 4U) {
         chprintf(chp, "tftp: RAM filesystem write failed: %d (%u/%u bytes)\r\n",
                  (int)rc, (unsigned)written, (unsigned)(len - 4U));
@@ -576,7 +416,7 @@ void ramfs_cmd_tftp(BaseSequentialStream *chp, int argc, char *argv[]) {
       expected++;
       retries = 0U;
       if (len < TFTP_BLOCK_SIZE + 4U) {
-        rc = f_close(&file);
+        rc = f_close(file);
         opened = false;
         if (rc != FR_OK) {
           chprintf(chp, "tftp: file close failed: %d\r\n", (int)rc);
@@ -627,7 +467,7 @@ done:
     }
   }
   if (opened) {
-    rc = f_close(&file);
+    rc = f_close(file);
     if (rc != FR_OK) {
       chprintf(chp, "tftp: temporary file close failed: %d\r\n", (int)rc);
     }
@@ -637,6 +477,7 @@ done:
     if (rc != FR_OK && rc != FR_NO_FILE) {
       chprintf(chp, "tftp: temporary file removal failed: %d\r\n", (int)rc);
     }
+    chHeapFree(file);
   }
 }
 
