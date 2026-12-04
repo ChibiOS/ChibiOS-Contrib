@@ -523,7 +523,7 @@ void gdb_usb_inspect_command(BaseSequentialStream *chp, int argc, char *argv[]) 
     return;
   }
   if (USBD1.state != USB_ACTIVE) {
-    chprintf(chp, "start usbnet and wait for USB configuration first\r\n");
+    chprintf(chp, "wait for USB configuration first; check usbnet status\r\n");
     return;
   }
 #if defined(GDB_USB_EXECUTE)

@@ -1838,6 +1838,11 @@ int main(void) {
   log_line("ChibiOS/RT on i.MX23 (%s) ready, CPU = " MHZ_FMT ", Boot = %s",
            BOARD_NAME, MHZ_ARGS(imx23_clock_cpu_hz()),
            boot_source_name(boot_mode));
+#if HAL_USE_USB && defined(BOARD_IMX23_EVK) && IMX23_HELLO_SHELL_ONLY
+  if (!usb_net_start()) {
+    log_line("USB RNDIS startup failed; reset required");
+  }
+#endif
 #if defined(BOARD_IMX23_EVK) && defined(BOARD_ENC28J60) && IMX23_HELLO_SHELL_ONLY
   /* Networking comes up on its own unless we were started from an SD card. */
   if (boot_mode != 0x9U && boot_mode != 0xAU) {

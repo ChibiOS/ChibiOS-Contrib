@@ -69,8 +69,8 @@ Each build directory has its own dependency files; use a fresh `BUILDDIR`
 when switching from an older build created before this change.
 For shell bring-up without the full display application, use
 `make elftosb BOARD=IMX23_EVK SHELL_ONLY=1`. On the EVK,
-Ethernet starts automatically except when booting from SD; USB is started
-separately with `usbnet`, and NAND is not mounted automatically. This builds
+Ethernet starts automatically except when booting from SD; USB starts
+automatically, and NAND is not mounted automatically. This builds
 `build/IMX23_EVK-shell/ch.sb` and exposes the built-in shell commands,
 `devmem`, `fbtest`, `lvgltest`, `touchstat`, and `adc`. `fbtest` displays vertical color
 bars; `lvgltest` starts the demo UI with CPU rendering, without PXP or touch.
@@ -96,8 +96,8 @@ SD; do not use this probe while an SD card is in use. It does not test packet
 traffic. `encarp` is a separate raw packet diagnostic: it resets the chip,
 sends an ARP request from 192.168.200.2 to 192.168.200.1, and checks for a
 reply. It does not configure a network interface or start lwIP.
-The experimental `usbnet` command starts a separate RNDIS interface at
-192.168.201.2/24 on the USB device port. Configure the host side as
+The experimental USB RNDIS interface starts at boot at 192.168.201.2/24 on
+the USB device port. Use `usbnet` to check its status. Configure the host side as
 192.168.201.1/24. It shares the lwIP core with `encnet` without replacing
 the Ethernet default route. RNDIS enumeration and traffic are not yet
 production-qualified on the i.MX23. USB mass storage is not implemented.
@@ -132,7 +132,7 @@ Without the udev rule, use the actual interface name instead. The rule only
 names the interface; NetworkManager configures its address.
 
 The same USB device also exposes an experimental CDC ACM serial interface.
-On the tested Linux host it appears as `/dev/ttyACM0`. After `usbnet`, run
+On the tested Linux host it appears as `/dev/ttyACM0`. Once USB is configured, run
 `usbserial echo` on the board console to echo bytes for ten seconds; it is a
 test only, not a GDB server. Serial binary echo and Ethernet/USB ping were
 tested together. An opt-in, inspection-only GDB mode is described below.
@@ -222,8 +222,8 @@ make -C RT-IMX23-HELLO -j8 BOARD=IMX23_EVK SHELL_ONLY=1 \
   GDB_USB_INSPECT=1 BUILDDIR=build/gdb-running-rx elftosb
 ```
 
-On the board console run `usbnet`, wait for the USB device to enumerate, then
-run `gdbinspect`. Within 30 seconds connect on the host:
+Wait for the USB device to enumerate, then run `gdbinspect` on the board
+console. Within 30 seconds connect on the host:
 
 ```sh
 gdb-multiarch RT-IMX23-HELLO/build/gdb-running-rx/ch.elf
@@ -266,7 +266,7 @@ make -C RT-IMX23-HELLO -j8 BOARD=IMX23_EVK SHELL_ONLY=1 \
   BUILDDIR=build/gdb-execute-eval2 elftosb
 ```
 
-Use the same `usbnet`, `gdbinspect` and GDB connection procedure with the ELF
+Use the same `gdbinspect` and GDB connection procedure with the ELF
 from this build. For VS Code, open `RT-IMX23-HELLO` as the workspace and
 select **ChibiOS GDB remote (serial)**. The launcher requires the C/C++
 extension and `gdb-multiarch`; choose the ELF matching the flashed image.
