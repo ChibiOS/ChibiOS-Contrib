@@ -81,3 +81,7 @@ jobs:
       run: |
         $CHC_PATH/tools/chbuild.sh $CHC_PATH/testhal/SK32
         $CHC_PATH/tools/chbuild.sh $CHC_PATH/demos/SK32
+    - name: build INGCHIPS
+      run: |
+        $CHC_PATH/tools/chbuild.sh $CHC_PATH/testhal/INGCHIPS
+        $CHC_PATH/tools/chbuild.sh $CHC_PATH/demos/INGCHIPS
