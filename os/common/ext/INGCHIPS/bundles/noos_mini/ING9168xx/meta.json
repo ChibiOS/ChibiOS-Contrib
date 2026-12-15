@@ -1,0 +1,24 @@
+{
+    "app": {
+        "base": 33714176
+    },
+    "ram": {
+        "base": 536870912,
+        "size": 17332
+    },
+    "rom": {
+        "base": 33562624,
+        "size": 150024
+    },
+    "var": {
+        "link_layer_features": {
+            "addr": 33690036,
+            "value": "bf79ff07fe000000"
+        }
+    },
+    "version": [
+        258,
+        3,
+        39
+    ]
+}
