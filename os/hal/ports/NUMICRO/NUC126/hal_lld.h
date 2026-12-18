@@ -159,6 +159,16 @@
  */
 
 /**
+ * @brief   Use atomic GPIO pin aliases, including on masked ports.
+ * @details In this mode palSetPadMode and group mode changes also select
+ *          digital GPIO in the pin multiplexer and enable input sampling.
+ *          Set peripheral functions after configuring the pad mode.
+ */
+#if !defined(NUC126_PAL_USE_PIN_DATA) || defined(__DOXYGEN__)
+#define NUC126_PAL_USE_PIN_DATA              FALSE
+#endif
+
+/**
  * @brief   Disables the PWR/RCC initialization in the HAL.
  */
 #if !defined(NUC126_NO_INIT) || defined(__DOXYGEN__)
