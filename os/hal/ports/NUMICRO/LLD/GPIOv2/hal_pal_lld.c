@@ -204,13 +204,26 @@ void _pal_lld_setgroupmode(ioportid_t port,
 
   for (uint32_t i = 0; i < PAL_IOPORTS_WIDTH; i++) {
     if (mask & (1 << i)) {
+#if defined(NUC126_MCUCONF) && NUC126_PAL_USE_PIN_DATA
+      /* Restore digital GPIO after a peripheral has owned the pin. */
+      unsigned bank = ((uintptr_t)port - PA_BASE) / 0x40U;
+      volatile uint32_t *mux = (volatile uint32_t *)(
+          (uintptr_t)&SYS->GPA_MFPL + 8U * bank + 4U * (i / 8U));
+      *mux &= ~(15U << (4U * (i % 8U)));
+      port->DINOFF &= ~(1U << (16U + i));
+      if (nucMode == GPIO_MODE_QUASI) {
+        pal_lld_setpad(port, i);
+      }
+#endif
       port->MODE = (port->MODE & ~(0x03ul << (i << 1))) | (nucMode << (i << 1));
     }
   }
 
+#if !defined(NUC126_MCUCONF) || !NUC126_PAL_USE_PIN_DATA
   if (nucMode == GPIO_MODE_QUASI) {
     port->DOUT |= (uint32_t)(uint16_t)mask;
   }
+#endif
 }
 
 #endif /* HAL_USE_PAL == TRUE */
