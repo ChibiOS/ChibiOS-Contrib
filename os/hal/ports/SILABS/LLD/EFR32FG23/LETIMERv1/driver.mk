@@ -1,0 +1,19 @@
+# EFR32FG23 LETIMER0 as GPT driver.
+# Enable with EFR32_LETIMER_GPT_USE_LETIMER0=TRUE in mcuconf.h and HAL_USE_GPT=TRUE in halconf.h.
+# NOTE: LETIMER0 is not used as the system tick on FG23 (SYSTICKv2/SYSRTC is
+# the default), so it is free to be claimed by this GPT driver.
+ifeq ($(USE_SMART_BUILD),yes)
+
+ifneq ($(findstring HAL_USE_GPT TRUE,$(HALCONF)),)
+PLATFORMSRC_CONTRIB += $(CHIBIOS_CONTRIB)/os/hal/ports/SILABS/LLD/EFR32FG23/LETIMERv1/hal_letimer_lld.c
+PLATFORMINC_CONTRIB += $(CHIBIOS_CONTRIB)/os/hal/ports/SILABS/LLD/EFR32FG23/LETIMERv1
+endif
+ifneq ($(findstring EFR32_LETIMER_WIN_USE_LETIMER0 TRUE,$(HALCONF)),)
+PLATFORMSRC_CONTRIB += $(CHIBIOS_CONTRIB)/os/hal/ports/SILABS/LLD/EFR32FG23/LETIMERv1/hal_letimer_lld.c
+PLATFORMINC_CONTRIB += $(CHIBIOS_CONTRIB)/os/hal/ports/SILABS/LLD/EFR32FG23/LETIMERv1
+endif
+
+else
+PLATFORMSRC_CONTRIB += $(CHIBIOS_CONTRIB)/os/hal/ports/SILABS/LLD/EFR32FG23/LETIMERv1/hal_letimer_lld.c
+PLATFORMINC_CONTRIB += $(CHIBIOS_CONTRIB)/os/hal/ports/SILABS/LLD/EFR32FG23/LETIMERv1
+endif
