@@ -119,8 +119,8 @@
 #define rccEnableOTG2(lp) rccEnableOTG_HS(lp)
 #define rccDisableOTG2() rccDisableOTG_HS()
 #define rccResetOTG2() rccResetOTG_HS()                                                                                                                                                         
-#define rccEnableOTG2_HSULPI(x) rccEnableUSB2_HSULPI(x)
-#define rccDisableOTG2_HSULPI() rccDisableUSB2_HSULPI()
+#define rccEnableOTG2_HSULPI(x) rccEnableOTG_HSULPI(x)
+#define rccDisableOTG2_HSULPI() rccDisableOTG_HSULPI()
 #define rccResetOTG2_HSULPI() rccResetUSB2_HSULPI()
 #define OTG2 OTG_HS
 #define OTG2_CHANNELS_NUMBER STM32_OTG_HS_CHANNELS_NUMBER
@@ -1538,15 +1538,15 @@ void usbh_lld_init(void) {
 void usbh_lld_start(USBHDriver *host) {
 	stm32_otg_t *const otgp = host->otg;
 
-	/* Clock activation.*/
+	/* Keep host clocks running in sleep and disable unused ULPI clocks.*/
 #if STM32_USBH_USE_OTG1
 	if (&USBHD1 == host)
 	{
 #if STM32_OTG1_USE_ULPI
-		rccEnableOTG1_HSULPI(FALSE);
+		rccEnableOTG1_HSULPI(TRUE);
 #endif
 		/* OTG FS clock enable and reset.*/
-		rccEnableOTG1(FALSE);
+		rccEnableOTG1(TRUE);
 		rccResetOTG1();
 
 #if STM32_OTG1_USE_HS
@@ -1574,11 +1574,13 @@ void usbh_lld_start(USBHDriver *host) {
 	if (&USBHD2 == host)
 	{
 #if STM32_OTG2_USE_ULPI
-		rccEnableOTG2_HSULPI(FALSE);
+		rccEnableOTG2_HSULPI(TRUE);
+#elif !defined(STM32H7XX)
+		rccDisableOTG2_HSULPI();
 #endif
 
 		/* OTG HS clock enable and reset.*/
-		rccEnableOTG2(FALSE); // Disable HS clock when cpu is in sleep mode
+		rccEnableOTG2(TRUE);
 		rccResetOTG2();
 
 #if STM32_OTG2_USE_HS
