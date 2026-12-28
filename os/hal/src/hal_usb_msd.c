@@ -334,6 +334,7 @@ void msdStop(USBMassStorageDriver *msdp) {
 
 /**
  * @brief   Configures and activates the USB mass storage driver.
+ * @note    See @p msdStartBuffered() for faster multi-block transfers.
  *
  * @param[in] msdp      pointer to the @p USBMassStorageDriver object
  * @param[in] usbp      pointer to the @p USBDriver object
@@ -342,6 +343,8 @@ void msdStop(USBMassStorageDriver *msdp) {
  *                      by user, must be big enough to store 1 data block
  * @param[in] inquiry   pointer to the SCSI inquiry response structure,
  *                      set it to @p NULL to use default hardcoded value.
+ * @param[in] serialInquiry unit serial number response or @p NULL for the
+ *                      default
  *
  * @api
  */
@@ -349,6 +352,29 @@ void msdStart(USBMassStorageDriver *msdp, USBDriver *usbp,
               BaseBlockDevice *blkdev, uint8_t *blkbuf,
               const scsi_inquiry_response_t *inquiry,
               const scsi_unit_serial_number_inquiry_response_t *serialInquiry) {
+
+  msdStartBuffered(msdp, usbp, blkdev, blkbuf, 0, inquiry, serialInquiry);
+}
+
+/**
+ * @brief   Same as @p msdStart() but with a buffer of any size.
+ *
+ * @param[in] msdp      pointer to the @p USBMassStorageDriver object
+ * @param[in] usbp      pointer to the @p USBDriver object
+ * @param[in] blkdev    pointer to the @p BaseBlockDevice object
+ * @param[in] blkbuf    pointer to the working area buffer
+ * @param[in] blkbufsize buffer size in bytes, zero means one data block
+ * @param[in] inquiry   SCSI inquiry response or @p NULL for the default
+ * @param[in] serialInquiry unit serial number response or @p NULL for the
+ *                      default
+ *
+ * @api
+ */
+void msdStartBuffered(USBMassStorageDriver *msdp, USBDriver *usbp,
+                      BaseBlockDevice *blkdev,
+                      uint8_t *blkbuf, size_t blkbufsize,
+                      const scsi_inquiry_response_t *inquiry,
+                      const scsi_unit_serial_number_inquiry_response_t *serialInquiry) {
 
   osalDbgCheck((msdp != NULL) && (usbp != NULL)
               && (blkdev != NULL) && (blkbuf != NULL));
@@ -375,6 +401,7 @@ void msdStart(USBMassStorageDriver *msdp, USBDriver *usbp,
     msdp->scsi_config.unit_serial_number_inquiry_response = serialInquiry;
   }
   msdp->scsi_config.blkbuf = blkbuf;
+  msdp->scsi_config.blkbufsize = blkbufsize;
   msdp->scsi_config.blkdev = blkdev;
   msdp->scsi_config.transport = &msdp->scsi_transport;
 
