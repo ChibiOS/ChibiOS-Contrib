@@ -239,7 +239,7 @@ void adc_lld_start_conversion(ADCDriver *adcp)
   tiva_udma_table_entry_t *alternate = &udmaControlTable.alternate[adcp->dmanr];
 
   /* Disable sample sequencer 0 */
-  HWREG(adc + ADC_O_ACTSS) &= (1 << 0);
+  HWREG(adc + ADC_O_ACTSS) &= ~(1 << 0);
 
   /* Configure the sample sequencer 0 trigger */
   HWREG(adc + ADC_O_EMUX) = adcp->grpp->emux & 0xff;

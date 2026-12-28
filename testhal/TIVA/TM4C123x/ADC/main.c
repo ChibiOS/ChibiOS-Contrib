@@ -30,43 +30,26 @@ static adcsample_t samples2[ADC_GRP2_NUM_CHANNELS * ADC_GRP2_BUF_DEPTH];
 /*
  * ADC streaming callback.
  */
-size_t nx = 0, ny = 0;
+size_t nx = 0;
 uint32_t temp = 0;
-static void adccallback(ADCDriver *adcp, adcsample_t *buffer, size_t n) {
+static void adccallback(ADCDriver *adcp) {
 
-  (void)adcp;
-  if (samples2 == buffer) {
-    nx += n;
+  size_t i, n = adcp->depth / 2;
+  adcsample_t *buffer = adcp->samples;
+  adcsample_t avg = 0;
 
-    uint8_t i, j;
-    adcsample_t avg = 0;
-
-    for (j = 0; j < n; j++) {
-      for (i = 0; i < ADC_GRP2_NUM_CHANNELS; i++) {
-        avg += *buffer++;
-      }
-    }
-
-    avg /= (n * ADC_GRP2_NUM_CHANNELS);
-
-    temp = (uint32_t)(147.5f - ((75.0f * 3.3f * (float)avg)) / 4096.0f);
+  if (adcIsBufferComplete(adcp)) {
+    buffer += n * ADC_GRP2_NUM_CHANNELS;
   }
-  else {
-    ny += n;
 
-    uint8_t i, j;
-    adcsample_t avg = 0;
+  nx += n;
 
-    for (j = 0; j < n; j++) {
-      for (i = 0; i < ADC_GRP2_NUM_CHANNELS; i++) {
-        avg += *buffer++;
-      }
-    }
-
-    avg /= (n * ADC_GRP2_NUM_CHANNELS);
-
-    temp = (uint32_t)(147.5f - ((75.0f * 3.3f * (float)avg)) / 4096.0f);
+  for (i = 0; i < n * ADC_GRP2_NUM_CHANNELS; i++) {
+    avg += buffer[i];
   }
+  avg /= n * ADC_GRP2_NUM_CHANNELS;
+
+  temp = (uint32_t)(147.5f - ((75.0f * 3.3f * (float)avg)) / 4096.0f);
 }
 
 static void adcerrorcallback(ADCDriver *adcp, adcerror_t err) {
@@ -158,7 +141,7 @@ int main(void)
   while (TRUE) {
     chThdSleepMilliseconds(500);
 
-    chprintf((BaseSequentialStream *)&SD1, "A:%d\tB:%d\ttmp:%d\r\n", nx, ny, temp);
+    chprintf((BaseSequentialStream *)&SD1, "N:%u\ttmp:%u\r\n", nx, temp);
   }
   
   return 0;

@@ -269,6 +269,20 @@ SECTIONS
   _end = .;
   PROVIDE (end = .);
 
+  /* The RAM is only used by the core allocator, all the rest is in FRAM.*/
+  __heap_base__ = ORIGIN(RAM);
+  __heap_end__ = ORIGIN(RAM) + LENGTH(RAM);
+
+  /* Symbols required by the ChibiOS test library.*/
+  __text_base__ = ADDR(.text);
+  __text_end__ = ADDR(.text) + SIZEOF(.text);
+  __rodata_base__ = ADDR(.rodata);
+  __rodata_end__ = ADDR(.rodata) + SIZEOF(.rodata);
+  __data_base__ = ADDR(.data);
+  __data_end__ = ADDR(.data) + SIZEOF(.data);
+  __bss_base__ = ADDR(.bss);
+  __bss_end__ = ADDR(.bss) + SIZEOF(.bss);
+
   .text :
   {
     PROVIDE (_start = .);

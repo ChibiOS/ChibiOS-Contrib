@@ -52,4 +52,9 @@
 #define MSP430X_ST_TIMER_TYPE B
 #define MSP430X_ST_TIMER_INDEX 0
 
+/*
+ * DMA driver system settings.
+ */
+#define HAL_USE_DMA TRUE
+
 #endif /* _MCUCONF_H_ */

@@ -17,7 +17,7 @@
 #include "hal.h"
 #include "ch.h"
 #include "ch_test.h"
-#include "test_root.h"
+#include "nil_test_root.h"
 
 /*
  * Thread 2.
@@ -34,19 +34,17 @@ THD_FUNCTION(Thread2, arg) {
 
   while (chnGetTimeout(&SD0, TIME_INFINITE)) {
     chnWrite(&SD0, (const uint8_t *)"Hello World!\r\n", 14);
-    test_execute((void*)&SD0);
+    test_execute((BaseSequentialStream *)&SD0, &nil_test_suite);
     chThdSleepMilliseconds(2000);
   }
 }
 
 /*
  * Threads static table, one entry per thread. The number of entries must
- * match NIL_CFG_NUM_THREADS.
+ * not exceed CH_CFG_MAX_THREADS.
  */
 THD_TABLE_BEGIN
-  THD_TABLE_ENTRY(wa_test_support, "test_support", test_support, 
-      (void *)&nil.threads[1])
-  THD_TABLE_ENTRY(waThread2, "hello", Thread2, NULL)
+  THD_TABLE_THREAD(0, "hello", waThread2, Thread2, NULL)
 THD_TABLE_END
 
 /*

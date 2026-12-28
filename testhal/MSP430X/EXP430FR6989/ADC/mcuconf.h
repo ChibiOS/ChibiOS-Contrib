@@ -65,4 +65,9 @@
 #define MSP430X_ADC_EXCLUSIVE_DMA FALSE
 #define MSP430X_ADC1_FREQ 5000000 / 256
 
+/*
+ * DMA driver system settings.
+ */
+#define HAL_USE_DMA TRUE
+
 #endif /* _MCUCONF_H_ */
