@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2022 Westberry Technology (ChangZhou) Corp., Ltd
+    Copyright (C) 2021..2022 Westberry Technology (ChangZhou) Corp., Ltd
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -15,12 +15,12 @@
 */
 
 /**
- * @file    WB32FQ95xx/wb32_rcc.h
+ * @file    common/wb32_rcc.h
  * @brief   RCC helper driver header.
  * @note    This file requires definitions from the WB header file
- *          @p WB32fq95xx.h.
+ *          the device header.
  *
- * @addtogroup WB32FQ95xx_RCC
+ * @addtogroup WB32_RCC
  * @{
  */
 

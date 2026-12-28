@@ -8,4 +8,5 @@ else
 PLATFORMSRC += $(CHIBIOS_CONTRIB)/os/hal/ports/ES32/LLD/TIMv2/hal_pwm_lld.c
 endif
 
-PLATFORMINC += $(CHIBIOS_CONTRIB)/os/hal/ports/ES32/LLD/TIMv2
+# Headers are shared with TIMv1.
+PLATFORMINC += $(CHIBIOS_CONTRIB)/os/hal/ports/ES32/LLD/TIMv1

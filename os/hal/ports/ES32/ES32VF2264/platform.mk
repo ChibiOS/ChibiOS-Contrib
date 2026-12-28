@@ -1,10 +1,10 @@
 # List of all the platform files.
-PLATFORMSRC = ${CHIBIOS_CONTRIB}/os/hal/ports/common/RISCV-CLIC/eclic.c \
+PLATFORMSRC = ${CHIBIOS_CONTRIB}/os/hal/ports/common/RISCV-ECLIC/eclic.c \
 			$(CHIBIOS_CONTRIB)/os/hal/ports/ES32/ES32VF2264/hal_lld.c
 
 
 # Required include directories
-PLATFORMINC = ${CHIBIOS_CONTRIB}/os/hal/ports/common/RISCV-CLIC \
+PLATFORMINC = ${CHIBIOS_CONTRIB}/os/hal/ports/common/RISCV-ECLIC \
               $(CHIBIOS_CONTRIB)/os/hal/ports/ES32/ES32VF2264
 
 # Optional platform files.

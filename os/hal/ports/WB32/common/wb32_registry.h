@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2022 Westberry Technology (ChangZhou) Corp., Ltd
+    Copyright (C) 2021..2022 Westberry Technology (ChangZhou) Corp., Ltd
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -15,8 +15,8 @@
 */
 
 /**
- * @file    WB32FQ95xx/wb32_registry.h
- * @brief   WB32FQ95xx capabilities registry.
+ * @file    common/wb32_registry.h
+ * @brief   WB32 capabilities registry.
  *
  * @addtogroup HAL
  * @{
@@ -25,16 +25,17 @@
 #ifndef WB32_REGISTRY_H
 #define WB32_REGISTRY_H
 
-#if !defined(WB32FQ95xx)
-#error "unsupported or unrecognized WB32FQ95xx member"
+#if !defined(WB32F3G71xx) && !defined(WB32FQ95xx)
+#error "unsupported or unrecognized WB32 member"
 #endif
 
 /*===========================================================================*/
 /* Platform capabilities.                                                    */
 /*===========================================================================*/
-#if defined(WB32FQ95xx) || defined(__DOXYGEN__)
+#if defined(WB32F3G71xx) || defined(WB32FQ95xx) ||                          \
+    defined(__DOXYGEN__)
 /**
- * @name    WB32FQ95xx capabilities
+ * @name    WB32 capabilities
  * @{
  */
 /* GPIO attributes.*/
@@ -140,7 +141,7 @@
 /* RTC attributes.*/
 #define WB32_RTC_ALARM_EXTI                    17
 /** @} */
-#endif /* defined(WB32FQ95xx) */
+#endif /* defined(WB32F3G71xx) || defined(WB32FQ95xx) */
 
 #endif /* WB32_REGISTRY_H */
 

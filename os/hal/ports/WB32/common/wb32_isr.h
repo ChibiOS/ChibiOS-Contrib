@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2022 Westberry Technology (ChangZhou) Corp., Ltd
+    Copyright (C) 2021..2022 Westberry Technology (ChangZhou) Corp., Ltd
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -15,10 +15,10 @@
 */
 
 /**
- * @file    WB32FQ95xx/wb32_isr.h
- * @brief   WB32FQ95xx ISR handler header.
+ * @file    common/wb32_isr.h
+ * @brief   WB32 ISR handler header.
  *
- * @addtogroup WB32FQ95xx_ISR
+ * @addtogroup WB32_ISR
  * @{
  */
 
