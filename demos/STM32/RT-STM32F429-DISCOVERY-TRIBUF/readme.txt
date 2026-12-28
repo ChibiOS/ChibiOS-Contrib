@@ -25,6 +25,5 @@ cases of "*" for infinite timeout, and "-" (or 0 ms) for none.
 
 ** Build Procedure **
 
-The demo has been tested by using the free GNU Tools ARM Embedded toolchain
-and ChibiStudio. Just modify the TRGT line in the makefile in order to use
-different GCC toolchains.
+Run make with an arm-none-eabi GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.

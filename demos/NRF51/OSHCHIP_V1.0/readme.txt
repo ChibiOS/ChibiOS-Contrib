@@ -14,7 +14,8 @@ This demo will print the standard TestThread output over UART (TX is DIP Pin 1) 
 
 ** Build Procedure **
 
-The demo has been tested using the freely available GCC ARM Embedded toolchain.
+Run make with an arm-none-eabi GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.
 
 ** Notes **
 

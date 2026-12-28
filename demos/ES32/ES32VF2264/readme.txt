@@ -4,16 +4,16 @@
 
 ** TARGET **
 
-The demo runs on an ES-PDS ES32F0283_FS026 board.
+The demo runs on an ES-PDS ES32VF2264 board.
 
 ** The Demo **
 
-The application demonstrates the use of the ES32F0283_FS026 drivers.
+The application demonstrates the use of the ES32VF2264 drivers.
 
 ** Build Procedure **
 
-The demo has been tested using the free Codesourcery GCC-based toolchain.
-Just modify the TRGT line in the makefile in order to use different GCC ports.
+Run make with a riscv64-unknown-elf GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.
 
 ** Notes **
 
