@@ -585,7 +585,8 @@ static msg_t _ctl(USBHFTDIPortDriver *ftdipp, unsigned int operation, void *arg)
 	return MSG_OK;
 }
 
-static void _vt(void *p) {
+static void _vt(virtual_timer_t *vtp, void *p) {
+	(void)vtp;
 	USBHFTDIPortDriver *const ftdipp = (USBHFTDIPortDriver *)p;
 	osalSysLockFromISR();
 	uint32_t len = ftdipp->oq_ptr - ftdipp->oq_buff;

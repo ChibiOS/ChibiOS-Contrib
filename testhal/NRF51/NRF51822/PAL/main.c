@@ -27,16 +27,18 @@ static bool debouncing1;
 static bool debouncing2;
 
 /* LED1 toggled after debounce.*/
-static void led1toggle(void *arg) {
+static void led1toggle(virtual_timer_t *vtp, void *arg) {
 
+  (void)vtp;
   (void)arg;
   palTogglePad(IOPORT1, LED1);
   debouncing1 = false;
 }
 
 /* LED2 toggled after debounce.*/
-static void led2toggle(void *arg) {
+static void led2toggle(virtual_timer_t *vtp, void *arg) {
 
+  (void)vtp;
   (void)arg;
   palTogglePad(IOPORT1, LED2);
   debouncing2 = false;

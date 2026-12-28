@@ -36,7 +36,7 @@
 #define ADC_AN33_2_OFFSET         (ADC_CHANNEL_IN15 - 10)
 
 static void adcerrorcallback(ADCDriver *adcp, adcerror_t err);
-static void adccallback(ADCDriver *adcp, adcsample_t *buffer, size_t n);
+static void adccallback(ADCDriver *adcp);
 
 static adcsample_t samples[ADC_NUM_CHANNELS * ADC_BUF_DEPTH];
 
@@ -76,10 +76,8 @@ static void adcerrorcallback(ADCDriver *adcp, adcerror_t err) {
   osalSysHalt("");
 }
 
-static void adccallback(ADCDriver *adcp, adcsample_t *buffer, size_t n) {
+static void adccallback(ADCDriver *adcp) {
   (void)adcp;
-  (void)buffer;
-  (void)n;
   ints++;
 }
 
