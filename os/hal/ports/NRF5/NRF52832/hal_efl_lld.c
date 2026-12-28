@@ -22,6 +22,8 @@
  * @{
  */
 
+#include <string.h>
+
 #include "hal.h"
 
 #if (HAL_USE_EFL == TRUE) || defined(__DOXYGEN__)
@@ -180,7 +182,7 @@ const flash_descriptor_t *efl_lld_get_descriptor(void *instance) {
 flash_error_t efl_lld_read(void *instance, flash_offset_t offset,
                            size_t n, uint8_t *rp) {
   EFlashDriver *devp = (EFlashDriver *)instance;
-  uint32_t address  = *flash_descriptor.address + offset;
+  uint32_t address  = (uint32_t)flash_descriptor.address + offset;
 
   osalDbgCheck((instance != NULL) && (rp != NULL) && (n > 0U));
 
@@ -204,9 +206,9 @@ flash_error_t efl_lld_read(void *instance, flash_offset_t offset,
     n       -= 4;
   }
 
-  if(n > 0) {
-	uint32_t mask = (n == 3) ? 0x00FFFFFF : (n == 2) ? 0x0000FFFF : 0x000000FF;
-	*((uint32_t*)rp) = (uint32_t)((*(volatile uint32_t*)address) & mask);
+  while(n > 0) {
+    *rp++ = *(volatile uint8_t*)address++;
+    n--;
   }
 
   devp->state = FLASH_READY;
@@ -234,7 +236,7 @@ flash_error_t efl_lld_read(void *instance, flash_offset_t offset,
 flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
                               size_t n, const uint8_t *pp) {
   EFlashDriver *devp = (EFlashDriver *)instance;
-  uint32_t address  = *flash_descriptor.address + offset;
+  uint32_t address  = (uint32_t)flash_descriptor.address + offset;
   uint32_t wdata    = 0;
   flash_error_t fe  = FLASH_NO_ERROR;
 
@@ -268,8 +270,8 @@ flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
   }
 
   if(n > 0) {
-	uint32_t mask = (n == 3) ? 0xFF000000 : (n == 2) ? 0xFFFF0000 : 0xFFFFFF00;
-    wdata = (*(uint32_t*)pp) | mask;
+    wdata = 0xFFFFFFFF;
+    memcpy(&wdata, pp, n);
 
     fe = nrf52_flash_program_word(devp, address, wdata);
     if( fe != FLASH_NO_ERROR ) {
@@ -346,7 +348,7 @@ flash_error_t efl_lld_start_erase_sector(void *instance,
                                          flash_sector_t sector) {
   EFlashDriver *devp = (EFlashDriver *)instance;
 
-  uint32_t address  = *flash_descriptor.address +
+  uint32_t address  = (uint32_t)flash_descriptor.address +
                       (sector * flash_descriptor.sectors_size);
 
   osalDbgCheck(instance != NULL);
@@ -431,7 +433,7 @@ flash_error_t efl_lld_query_erase(void *instance, uint32_t *msec) {
  */
 flash_error_t efl_lld_verify_erase(void *instance, flash_sector_t sector) {
   EFlashDriver *devp = (EFlashDriver *)instance;
-  uint32_t address  = *flash_descriptor.address +
+  uint32_t address  = (uint32_t)flash_descriptor.address +
                       (sector * flash_descriptor.sectors_size);
 
   uint32_t wdata    = 0;
@@ -455,6 +457,7 @@ flash_error_t efl_lld_verify_erase(void *instance, flash_sector_t sector) {
     wdata = *(volatile uint32_t*)address;
 
     if( wdata != 0xFFFFFFFF ) {
+      devp->state = FLASH_READY;
       return FLASH_ERROR_VERIFY;
     }
   }

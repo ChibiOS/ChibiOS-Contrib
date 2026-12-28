@@ -262,11 +262,13 @@ void i2c_lld_start(I2CDriver *i2cp) {
   };
 
 #if NRF5_I2C_USE_I2C0
-  nvicEnableVector(I2C0_IRQ_NUM, I2C0_IRQ_PRI);
+  if (&I2CD1 == i2cp)
+    nvicEnableVector(I2C0_IRQ_NUM, I2C0_IRQ_PRI);
 #endif
 
 #if NRF5_I2C_USE_I2C1
-  nvicEnableVector(I2C1_IRQ_NUM, I2C1_IRQ_PRI);
+  if (&I2CD2 == i2cp)
+    nvicEnableVector(I2C1_IRQ_NUM, I2C1_IRQ_PRI);
 #endif
 
   i2c->INTENSET = TWIM_INTENSET_STOPPED_Msk | TWIM_INTENSET_ERROR_Msk;
@@ -291,11 +293,13 @@ void i2c_lld_stop(I2CDriver *i2cp) {
     i2c->INTENCLR = TWIM_INTENCLR_STOPPED_Msk | TWIM_INTENCLR_ERROR_Msk;
 
 #if NRF5_I2C_USE_I2C0
-    nvicDisableVector(I2C0_IRQ_NUM);
+    if (&I2CD1 == i2cp)
+      nvicDisableVector(I2C0_IRQ_NUM);
 #endif
 
 #if NRF5_I2C_USE_I2C1
-    nvicDisableVector(I2C1_IRQ_NUM);
+    if (&I2CD2 == i2cp)
+      nvicDisableVector(I2C1_IRQ_NUM);
 #endif
 
     i2c->ENABLE = TWIM_ENABLE_ENABLE_Disabled << TWIM_ENABLE_ENABLE_Pos;
@@ -315,6 +319,8 @@ static inline msg_t _i2c_txrx_timeout(I2CDriver *i2cp, i2caddr_t addr,
 
   i2cp->errors = I2C_NO_ERROR;
   i2cp->addr = addr;
+
+  osalDbgCheck((txbytes <= 255U) && (rxbytes <= 255U));
 
   uint8_t tx_bytes = txbytes;
   uint8_t rx_bytes = rxbytes;

@@ -188,6 +188,7 @@ void _pal_lld_enablepadevent(ioportid_t port,
                   (((config & GPIOTE_CONFIG_MODE_Msk) >> GPIOTE_CONFIG_MODE_Pos) != GPIOTE_CONFIG_MODE_Event),
                   "channel already in use");
 
+    config = 0;
     if ((mode & PAL_EVENT_MODE_RISING_EDGE) && (mode & PAL_EVENT_MODE_FALLING_EDGE))
       config |= (GPIOTE_CONFIG_POLARITY_Toggle << GPIOTE_CONFIG_POLARITY_Pos);
     else if (mode & PAL_EVENT_MODE_RISING_EDGE)
@@ -224,12 +225,12 @@ void _pal_lld_disablepadevent(ioportid_t port, iopadid_t pad) {
     osalDbgAssert(((config & GPIOTE_CONFIG_PSEL_Msk) >> GPIOTE_CONFIG_PSEL_Pos) == pad,
                   "channel mapped on different pad");
 
-    NRF_GPIOTE->INTENSET &= ~(1 << ch);
+    NRF_GPIOTE->INTENCLR = (1U << ch);
     NRF_GPIOTE->CONFIG[ch] = 0;
 
 #if PAL_USE_CALLBACKS || PAL_USE_WAIT
   /* Callback cleared and/or thread reset.*/
-  _pal_clear_event(pad);
+  _pal_clear_event(ch);
 #endif
   }
 }
