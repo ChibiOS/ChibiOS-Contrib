@@ -122,6 +122,10 @@ OSAL_IRQ_HANDLER(SK32_KBCU_HANDLER) {
     KBCU->SR &= ~KBCU_SR_FRAMEF;
   }
 
+  if (KBCU->SR & KBCU_SR_COLF) {
+    KBCU->SR &= ~KBCU_SR_COLF;
+  }
+
   if (KBCU->SR & KBCU_SR_KEYF) {
     KBCU->SR &= ~KBCU_SR_KEYF;
 
