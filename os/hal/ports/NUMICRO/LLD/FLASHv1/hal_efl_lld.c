@@ -160,7 +160,7 @@ void efl_lld_start(EFlashDriver* eflp)
 
     ispcon |= (FMC_ISPCON_ISPEN_Msk);
     /* Enables the peripheral.*/
-    CLK->APBCLK |= CLK_AHBCLK_ISP_EN_Msk;
+    CLK->AHBCLK |= CLK_AHBCLK_ISP_EN_Msk;
 
 #if NUC123_HCLK < NUC123_LFOM_UPPERBOUND
     FMC->FATCON |= FMC_FATCON_LFOM_Msk;
@@ -213,7 +213,7 @@ void efl_lld_stop(EFlashDriver* eflp)
 #endif
 
     FMC->ISPCON = ispcon;
-    CLK->APBCLK &= ~CLK_AHBCLK_ISP_EN_Msk;
+    CLK->AHBCLK &= ~CLK_AHBCLK_ISP_EN_Msk;
     LOCKREG();
   }
 }
@@ -628,11 +628,11 @@ flash_error_t efl_lld_query_erase(void* instance, uint32_t* msec)
       return FLASH_BUSY_ERASING;
     }
 
+    devp->state = FLASH_READY;
+
     if (FMC->ISPCON & FMC_ISPCON_ISPFF_Msk) {
       return FLASH_ERROR_HW_FAILURE;
     }
-
-    devp->state = FLASH_READY;
   }
 
   return FLASH_NO_ERROR;
