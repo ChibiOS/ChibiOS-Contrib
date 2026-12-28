@@ -311,7 +311,8 @@ void _pal_lld_setpadmode(ioportid_t port,
     IOMUXC->SW_MUX_CTL_PAD[SW_MUX_CTL_PAD_by_index[pad]] =
       PIN_MUX_ALTERNATIVE(altMode);
     IOMUXC->SW_PAD_CTL_PAD[SW_PAD_CTL_PAD_by_index[pad]] =
-      IOMUXC_SW_PAD_CTL_PAD_ODE(1); /* Open Drain Enable */
+      IOMUXC_SW_PAD_CTL_PAD_ODE(1) | /* Open Drain Enable */
+      IOMUXC_SW_PAD_CTL_PAD_DSE(6);
     break;
 
   case PAL_MODE_INPUT_PULLUP:
@@ -378,7 +379,7 @@ void _pal_lld_setpadmode(ioportid_t port,
   }
 
   // GPIO direction register (GDIR)
-  if (mode == PAL_MODE_OUTPUT_PUSHPULL) {
+  if ((mode == PAL_MODE_OUTPUT_PUSHPULL) || (mode == PAL_MODE_OUTPUT_OPENDRAIN)) {
     port->GDIR |= ((uint32_t) 1 << bit_by_index[pad]);
   } else {
     port->GDIR &= ~((uint32_t) 1 << bit_by_index[pad]);
