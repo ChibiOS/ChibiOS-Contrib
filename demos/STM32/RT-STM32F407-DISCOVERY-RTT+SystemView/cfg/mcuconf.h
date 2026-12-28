@@ -1,5 +1,5 @@
 /*
-    ChibiOS - Copyright (C) 2006..2018 Giovanni Di Sirio
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -33,7 +33,6 @@
 
 #define STM32F4xx_MCUCONF
 #define STM32F405_MCUCONF
-#define STM32F407_MCUCONF
 #define STM32F415_MCUCONF
 #define STM32F407_MCUCONF
 #define STM32F417_MCUCONF
@@ -108,9 +107,6 @@
 #define STM32_IRQ_UART4_PRIORITY            12
 #define STM32_IRQ_UART5_PRIORITY            12
 #define STM32_IRQ_USART6_PRIORITY           12
-#define STM32_IRQ_UART7_PRIORITY            12
-#define STM32_IRQ_UART8_PRIORITY            12
-#define STM32_IRQ_LPUART1_PRIORITY          12
 
 /*
  * ADC driver system settings.
@@ -235,7 +231,6 @@
 /*
  * PWM driver system settings.
  */
-#define STM32_PWM_USE_ADVANCED              FALSE
 #define STM32_PWM_USE_TIM1                  FALSE
 #define STM32_PWM_USE_TIM2                  FALSE
 #define STM32_PWM_USE_TIM3                  FALSE

@@ -563,30 +563,8 @@
 #define WSPI_USE_MUTUAL_EXCLUSION           TRUE
 #endif
 
-/*===========================================================================*/
-/* SK32 KBCU driver related settings.                                        */
-/*===========================================================================*/
-
-/**
- * @brief   Enables the SK32 KBCU subsystem.
- * @note    This switch is not part of the generic ChibiOS halconf template:
- *          the KBCU (Keyboard Control Unit) is a 3Think peripheral used for
- *          keyboard matrix scanning (independent mode) and for driving the
- *          RGB LED columns.  The platform header (hal_lld.h) derives the
- *          SK32_DMA_REQUIRED macro from it so that the DMA1 helper code and
- *          the DMA1 initialization are included in the build (the LED stream
- *          is pushed through DMA1 channel 4).
- */
-#if !defined(HAL_USE_KBCU) || defined(__DOXYGEN__)
 #define HAL_USE_KBCU                        TRUE
-#endif
-
-/*
- * The SLED peripheral is not used by this test.
- */
-#if !defined(HAL_USE_SLED) || defined(__DOXYGEN__)
 #define HAL_USE_SLED                        FALSE
-#endif
 
 #endif /* HALCONF_H */
 
