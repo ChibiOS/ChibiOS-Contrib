@@ -629,7 +629,7 @@ void usb_lld_init_endpoint(USBDriver *usbp, usbep_t ep) {
         epcp->out_state->next_pid = 0U;
 
         if (epcp->ep_mode == USB_EP_MODE_TYPE_ISOC) {
-            buf_size = usb_isochronous_buffer_size(epcp->in_maxsize);
+            buf_size = usb_isochronous_buffer_size(epcp->out_maxsize);
             buf_ctrl |= usb_isochronous_buffer_mode(buf_size) << USB_BUFFER_DOUBLE_BUFFER_OFFSET_Pos;
         } else {
             buf_size = 64;
@@ -655,6 +655,9 @@ void usb_lld_disable_endpoints(USBDriver *usbp) {
     EP_CTRL(ep).IN &= ~USB_EP_EN;
     EP_CTRL(ep).OUT &= ~USB_EP_EN;
   }
+
+  /* Release the endpoint buffers.*/
+  usbp->noffset = 0U;
 }
 
 /**
