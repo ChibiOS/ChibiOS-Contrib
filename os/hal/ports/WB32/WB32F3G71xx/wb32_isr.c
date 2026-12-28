@@ -224,7 +224,7 @@ OSAL_IRQ_HANDLER(WB32_EXTI15_10_IRQ_VECTOR) {
  */
 void irqInit(void) {
 
-#if HAL_USE_PAL
+#if HAL_USE_PAL && (PAL_USE_WAIT || PAL_USE_CALLBACKS)
   nvicEnableVector(EXTI0_IRQn, WB32_IRQ_EXTI0_PRIORITY);
   nvicEnableVector(EXTI1_IRQn, WB32_IRQ_EXTI1_PRIORITY);
   nvicEnableVector(EXTI2_IRQn, WB32_IRQ_EXTI2_PRIORITY);
@@ -242,7 +242,7 @@ void irqInit(void) {
  */
 void irqDeinit(void) {
 
-#if HAL_USE_PAL
+#if HAL_USE_PAL && (PAL_USE_WAIT || PAL_USE_CALLBACKS)
   nvicDisableVector(EXTI0_IRQn);
   nvicDisableVector(EXTI1_IRQn);
   nvicDisableVector(EXTI2_IRQn);

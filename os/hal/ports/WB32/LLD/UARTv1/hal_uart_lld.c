@@ -73,8 +73,6 @@ static uartflags_t translate_errors(uint16_t sr) {
     sts |= UART_PARITY_ERROR;
   if (sr & UART_LSR_FE)
     sts |= UART_FRAMING_ERROR;
-  if (sr & UART_LSR_DR)
-    sts |= UART_NOISE_ERROR;
   if (sr & UART_LSR_BI)
     sts |= UART_BREAK_DETECTED;
   return sts;
@@ -172,6 +170,7 @@ static void serve_uart_irq(UARTDriver *uartp) {
             /* Receiver in idle state, a callback is generated,
                if enabled, for each received character and then the
                driver stays in the same state.*/
+            uart_enter_rx_idle_loop(uartp);
             _uart_rx_idle_code(uartp);
           }
           else {
@@ -196,6 +195,7 @@ static void serve_uart_irq(UARTDriver *uartp) {
           /* Receiver in idle state, a callback is generated, if enabled,
              for each received character and then the driver stays in the
              same state.*/
+          uart_enter_rx_idle_loop(uartp);
           _uart_rx_idle_code(uartp);
         }
         else {
@@ -222,8 +222,7 @@ static void serve_uart_irq(UARTDriver *uartp) {
     }
   }
   sr = (uint32_t)u->LSR;
-  if (sr & (UART_LSR_PE | UART_LSR_FE | UART_LSR_OE |
-            UART_LSR_DR | UART_LSR_BI)) {
+  if (sr & (UART_LSR_PE | UART_LSR_FE | UART_LSR_OE | UART_LSR_BI)) {
     _uart_rx_error_isr_code(uartp, translate_errors(sr));
   }
 }
