@@ -364,18 +364,37 @@ static bool data_read_write10(SCSITarget *scsip, const uint8_t *cmd) {
     size_t bs = bdi.blk_size;
     uint8_t *buf = scsip->config->blkbuf;
 
-    size_t i = 0;
-    for (i=0; i<req.blk_cnt; i++) {
+    /* Number of blocks fitting in the buffer, zero size means one block.*/
+    uint32_t max_blocks = 1;
+    if (scsip->config->blkbufsize != 0) {
+      osalDbgAssert(scsip->config->blkbufsize >= bs, "buffer too small");
+      max_blocks = scsip->config->blkbufsize / bs;
+      if (max_blocks == 0) {
+        set_sense(scsip, SCSI_SENSE_KEY_HARDWARE_ERROR,
+                         SCSI_ASENSE_NO_ADDITIONAL_INFORMATION,
+                         SCSI_ASENSEQ_NO_QUALIFIER);
+        return SCSI_FAILED;
+      }
+    }
+
+    uint32_t i = 0;
+    while (i < req.blk_cnt) {
+      uint32_t n = req.blk_cnt - i;
+      if (n > max_blocks) {
+        n = max_blocks;
+      }
+
       if (cmd[0] == SCSI_CMD_READ_10) {
         // TODO: block error handling
-        blkRead(blkdev, req.first_lba + i, buf, 1);
-        tr->transmit(tr, buf, bs);
+        blkRead(blkdev, req.first_lba + i, buf, n);
+        tr->transmit(tr, buf, n * bs);
       }
       else {
         // TODO: block error handling
-        tr->receive(tr, buf, bs);
-        blkWrite(blkdev, req.first_lba + i, buf, 1);
+        tr->receive(tr, buf, n * bs);
+        blkWrite(blkdev, req.first_lba + i, buf, n);
       }
+      i += n;
     }
   }
   return SCSI_SUCCESS;
