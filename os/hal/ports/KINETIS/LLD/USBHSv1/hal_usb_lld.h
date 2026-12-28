@@ -73,7 +73,7 @@
 #endif
 
 #if !defined(KINETIS_USB_ENDPOINTS) || defined(__DOXYGEN__)
-  #define KINETIS_USB_ENDPOINTS USB_MAX_ENDPOINTS+1
+  #define KINETIS_USB_ENDPOINTS (USB_MAX_ENDPOINTS + 1)
 #endif
 
 /**

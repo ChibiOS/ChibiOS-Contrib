@@ -281,9 +281,7 @@ void gpt_lld_start(GPTDriver *gptp) {
 void gpt_lld_stop(GPTDriver *gptp) {
 
   if (gptp->state == GPT_READY) {
-    SIM->SCGC6 &= ~SIM_SCGC6_PIT;
-
-    /* Disable the channel */
+    /* Disable the channel, the clock is shared with the other ones */
     gptp->channel->TCTRL = 0;
 
     /* Clear pending interrupts */
