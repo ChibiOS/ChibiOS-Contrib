@@ -51,6 +51,9 @@
 /*===========================================================================*/
 
 #if (OSAL_ST_MODE == OSAL_ST_MODE_PERIODIC) || defined(__DOXYGEN__)
+#if OSAL_ST_FREQUENCY != 1000
+#error "the vendor tick runs at 1kHz, set CH_CFG_ST_FREQUENCY to 1000"
+#endif
 /**
  * @brief   System Timer vector.
  * @details This interrupt is used for system tick in periodic mode.
@@ -62,7 +65,9 @@ OSAL_IRQ_HANDLER(vector7)
     csi_coret_clr((md_cmu_get_sys_clock()) / 1000, 0);
     md_inc_tick();
 
+    osalSysLockFromISR();
     osalOsTimerHandlerI();
+    osalSysUnlockFromISR();
 	
     if (chSchIsPreemptionRequired())
 	{
