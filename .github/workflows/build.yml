@@ -13,7 +13,7 @@ jobs:
     - uses: actions/checkout@v6
     - uses: carlosperate/arm-none-eabi-gcc-action@v1
       with:
-        release: '10-2020-q4'
+        release: '15.3.Rel2'
     - name: setup vars
       run: |
         echo "CH_VER=stable_21.11.x" >> $GITHUB_ENV
