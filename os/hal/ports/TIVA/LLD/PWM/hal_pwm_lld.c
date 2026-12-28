@@ -52,11 +52,38 @@ PWMDriver PWMD2;
 /* Driver local variables and types.                                         */
 /*===========================================================================*/
 
-static uint32_t pwm_generator_offsets[] = { PWM_GEN_0_OFFSET, PWM_GEN_1_OFFSET, PWM_GEN_2_OFFSET, PWM_GEN_3_OFFSET};
+static const uint32_t pwm_generator_offsets[] = { PWM_GEN_0_OFFSET, PWM_GEN_1_OFFSET, PWM_GEN_2_OFFSET, PWM_GEN_3_OFFSET};
 
 /*===========================================================================*/
 /* Driver local functions.                                                   */
 /*===========================================================================*/
+
+/**
+ * @brief   Sets the pulse width of a channel.
+ * @details The counter counts down, the output goes high on LOAD and low on
+ *          the compare match. LOAD has priority over the match, so a zero width
+ *          needs a different action.
+ *
+ * @param[in] pwmp      pointer to a @p PWMDriver object
+ * @param[in] channel   PWM channel identifier (0...channels-1)
+ * @param[in] width     PWM pulse width as clock pulses number
+ */
+static void pwm_set_width(PWMDriver *pwmp, pwmchannel_t channel, pwmcnt_t width)
+{
+  uint32_t gen = pwmp->pwm + pwm_generator_offsets[channel >> 1];
+  uint32_t cmp = (uint16_t)(HWREG(gen + PWM_O_X_LOAD) - width);
+
+  if (channel & 1) {
+    HWREG(gen + PWM_O_X_CMPB) = cmp;
+    HWREG(gen + PWM_O_X_GENB) = (width == 0) ? PWM_X_GENB_ACTLOAD_ZERO :
+                                (PWM_X_GENB_ACTLOAD_ONE | PWM_X_GENB_ACTCMPBD_ZERO);
+  }
+  else {
+    HWREG(gen + PWM_O_X_CMPA) = cmp;
+    HWREG(gen + PWM_O_X_GENA) = (width == 0) ? PWM_X_GENA_ACTLOAD_ZERO :
+                                (PWM_X_GENA_ACTLOAD_ONE | PWM_X_GENA_ACTCMPAD_ZERO);
+  }
+}
 
 /**
  * @brief   Common PWM Generator IRQ handler.
@@ -375,14 +402,17 @@ void pwm_lld_start(PWMDriver *pwmp)
     HWREG(pwm + PWM_O_3_CTL) = 0;
   }
 
+#if defined(TM4C129x)
+  /* Clock divider, only accessible when the module is clocked.*/
+  HWREG(pwm + PWM_O_CC) = TIVA_PWM_FIELDS;
+#endif
+
   /* Timer configuration.*/
   for (i = 0; i  < (PWM_CHANNELS >> 1); i++) {
     HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_CTL) = 0;
-    HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_GENA) = 0x08C;
-    HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_GENB) = 0x80C;
-    HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_LOAD) = (uint16_t)(pwmp->config->frequency - 1);
-    HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_CMPA) = (uint16_t)(pwmp->period - 1);
-    HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_CMPB) = (uint16_t)(pwmp->period - 1);
+    HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_LOAD) = (uint16_t)(pwmp->period - 1);
+    pwm_set_width(pwmp, i * 2, 0);
+    pwm_set_width(pwmp, i * 2 + 1, 0);
   }
 
   /* Output enables and polarities setup.*/
@@ -452,6 +482,29 @@ void pwm_lld_stop(PWMDriver *pwmp)
 }
 
 /**
+ * @brief   Changes the period of the PWM peripheral.
+ * @details The pulse widths are preserved.
+ *
+ * @param[in] pwmp      pointer to a @p PWMDriver object
+ * @param[in] period    new cycle time in ticks
+ *
+ * @notapi
+ */
+void pwm_lld_change_period(PWMDriver *pwmp, pwmcnt_t period)
+{
+  uint8_t i;
+
+  for (i = 0; i < (PWM_CHANNELS >> 1); i++) {
+    uint32_t gen = pwmp->pwm + pwm_generator_offsets[i];
+    uint32_t delta = (period - 1) - HWREG(gen + PWM_O_X_LOAD);
+
+    HWREG(gen + PWM_O_X_LOAD) = (uint16_t)(period - 1);
+    HWREG(gen + PWM_O_X_CMPA) = (uint16_t)(HWREG(gen + PWM_O_X_CMPA) + delta);
+    HWREG(gen + PWM_O_X_CMPB) = (uint16_t)(HWREG(gen + PWM_O_X_CMPB) + delta);
+  }
+}
+
+/**
  * @brief   Enables a PWM channel.
  * @pre     The PWM unit must have been activated using @p pwmStart().
  * @post    The channel is active using the specified configuration.
@@ -471,11 +524,7 @@ void pwm_lld_enable_channel(PWMDriver *pwmp,
   uint32_t pwm = pwmp->pwm;
 
   /* Changing channel duty cycle on the fly.*/
-  if (channel & 1)
-    HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_CMPB) = width;
-  else
-    HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_CMPA) = width;
-
+  pwm_set_width(pwmp, channel, width);
 
   HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_CTL) = (1 << 0);
 }
@@ -496,10 +545,7 @@ void pwm_lld_disable_channel(PWMDriver *pwmp, pwmchannel_t channel)
 {
   uint32_t pwm = pwmp->pwm;
 
-  if (channel & 1)
-    HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_CMPB) = 0;
-  else
-    HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_CMPA) = 0;
+  pwm_set_width(pwmp, channel, 0);
 
   HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_CTL) = (1 << 0);
 }
@@ -523,13 +569,13 @@ void pwm_lld_enable_periodic_notification(PWMDriver *pwmp)
      it is probably already pending because the timer is running.*/
   for(i = 0; i < (PWM_CHANNELS >> 1); i++) {
     inten = HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_INTEN);
-    if ((inten & 0x03) == 0) {
-      HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_INTEN) |= 0x03;
-      HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_ISC) = 0x03;
+    if ((inten & PWM_X_INTEN_INTCNTLOAD) == 0) {
+      HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_ISC) = PWM_X_ISC_INTCNTLOAD;
+      HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_INTEN) |= PWM_X_INTEN_INTCNTLOAD;
     }
   }
 
-  HWREG(pwm + PWM_O_INTEN) = 0x3f;
+  HWREG(pwm + PWM_O_INTEN) |= 0x0F;
 }
 
 /**
@@ -544,13 +590,11 @@ void pwm_lld_enable_periodic_notification(PWMDriver *pwmp)
 void pwm_lld_disable_periodic_notification(PWMDriver *pwmp)
 {
   uint32_t pwm = pwmp->pwm;
+  uint8_t i;
 
-  HWREG(pwm + PWM_O_0_INTEN) = ~(0x03);
-  HWREG(pwm + PWM_O_1_INTEN) = ~(0x03);
-  HWREG(pwm + PWM_O_2_INTEN) = ~(0x03);
-  HWREG(pwm + PWM_O_3_INTEN) = ~(0x03);
-
-  HWREG(pwm + PWM_O_INTEN) &= ~(0x3F);
+  for (i = 0; i < (PWM_CHANNELS >> 1); i++) {
+    HWREG(pwm + pwm_generator_offsets[i] + PWM_O_X_INTEN) &= ~PWM_X_INTEN_INTCNTLOAD;
+  }
 }
 
 /**
@@ -568,14 +612,16 @@ void pwm_lld_enable_channel_notification(PWMDriver *pwmp,
                                          pwmchannel_t channel)
 {
   uint32_t pwm = pwmp->pwm;
-  uint32_t inten = HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_ISC);
+  uint32_t inten = HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_INTEN);
 
   /* If the IRQ is not already enabled care must be taken to clear it,
      it is probably already pending because the timer is running.*/
   if ((inten & (0x03 << (((channel & 1) * 2) + 2))) == 0) {
-    HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_INTEN) |= (0x03 << (((channel & 1) * 2) + 2));
     HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_ISC) = (0x03 << (((channel & 1) * 2) + 2));
+    HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_INTEN) |= (0x03 << (((channel & 1) * 2) + 2));
   }
+
+  HWREG(pwm + PWM_O_INTEN) |= 1U << (channel >> 1);
 }
 
 /**
@@ -594,7 +640,7 @@ void pwm_lld_disable_channel_notification(PWMDriver *pwmp,
 {
   uint32_t pwm = pwmp->pwm;
 
-  HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_INTEN) = ~(0x03 << (((channel & 1) * 2) + 2));
+  HWREG(pwm + pwm_generator_offsets[channel >> 1] + PWM_O_X_INTEN) &= ~(0x03 << (((channel & 1) * 2) + 2));
 }
 
 #endif /* HAL_USE_PWM */

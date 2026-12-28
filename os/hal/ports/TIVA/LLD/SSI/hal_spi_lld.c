@@ -291,8 +291,8 @@ void spi_lld_start(SPIDriver *spip)
     }
 #endif
 
-    HWREG(UDMA_CHMAP0 + (spip->dmarxnr / 8) * 4) |= (spip->rxchnmap << (spip->dmarxnr % 8));
-    HWREG(UDMA_CHMAP0 + (spip->dmatxnr / 8) * 4) |= (spip->txchnmap << (spip->dmatxnr % 8));
+    dmaChannelMap(spip->dmarxnr, spip->rxchnmap);
+    dmaChannelMap(spip->dmatxnr, spip->txchnmap);
   }
   /* Set master operation mode.*/
   HWREG(spip->ssi + SSI_O_CR1) = 0;

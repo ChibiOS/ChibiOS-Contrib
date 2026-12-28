@@ -356,6 +356,20 @@
 #define TIVA_HAS_AC2                        TRUE
 #endif
 
+/* SSI attributes.*/
+#if defined(PART_TM4C1290NCPDT) || defined(PART_TM4C1290NCZAD) || defined(PART_TM4C1292NCPDT)\
+  || defined(PART_TM4C1292NCZAD) || defined(PART_TM4C1294KCPDT) || defined(PART_TM4C1294NCPDT)\
+  || defined(PART_TM4C1294NCZAD) || defined(PART_TM4C1297NCZAD) || defined(PART_TM4C1299KCZAD)\
+  || defined(PART_TM4C1299NCZAD) || defined(PART_TM4C129CNCPDT) || defined(PART_TM4C129CNCZAD)\
+  || defined(PART_TM4C129DNCPDT) || defined(PART_TM4C129DNCZAD) || defined(PART_TM4C129EKCPDT)\
+  || defined(PART_TM4C129ENCPDT) || defined(PART_TM4C129ENCZAD) || defined(PART_TM4C129LNCZAD)\
+  || defined(PART_TM4C129XKCZAD) || defined(PART_TM4C129XNCZAD)
+#define TIVA_HAS_SSI0                       TRUE
+#define TIVA_HAS_SSI1                       TRUE
+#define TIVA_HAS_SSI2                       TRUE
+#define TIVA_HAS_SSI3                       TRUE
+#endif
+
 /* PWM attributes.*/
 #if defined(PART_TM4C1290NCPDT) || defined(PART_TM4C1290NCZAD) || defined(PART_TM4C1292NCPDT)\
   || defined(PART_TM4C1292NCZAD) || defined(PART_TM4C1294KCPDT) || defined(PART_TM4C1294NCPDT)\

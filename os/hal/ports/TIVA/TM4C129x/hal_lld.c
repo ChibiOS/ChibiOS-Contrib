@@ -55,6 +55,9 @@
  */
 void hal_lld_init(void)
 {
+#if defined(TIVA_UDMA_REQUIRED)
+  udmaInit();
+#endif
 }
 
 /**
@@ -122,7 +125,7 @@ void tiva_clock_init(void)
    * (or that a timeout period has passed and lock has failed, in which case an error condition exists
    * and this sequence is abandoned and error processing is initiated).
    */
-  while (!HWREG(SYSCTL_PLLSTAT) & SYSCTL_PLLSTAT_LOCK);
+  while (!(HWREG(SYSCTL_PLLSTAT) & SYSCTL_PLLSTAT_LOCK));
 
   /*
    * 9. Write the RSCLKCFG register's PSYSDIV value, set the USEPLL bit to enabled, and MEMTIMU
@@ -139,12 +142,6 @@ void tiva_clock_init(void)
 
   // set new configuration
   HWREG(SYSCTL_RSCLKCFG) = rsclkcfg;
-
-#if HAL_USE_PWM
-#if TIVA_PWM_USE_PWM0
-  HWREG(PWM0_CC) = TIVA_PWM_FIELDS;
-#endif
-#endif
 }
 
 /** @} */
