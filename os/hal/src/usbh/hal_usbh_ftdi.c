@@ -287,7 +287,7 @@ USBHFTDIPortDriver FTDIPD[HAL_USBHFTDI_MAX_PORTS];
 
 
 static usbh_urbstatus_t _ftdi_port_control(USBHFTDIPortDriver *ftdipp,
-		uint8_t bRequest, uint8_t wValue, uint8_t bHIndex, uint16_t wLength,
+		uint8_t bRequest, uint16_t wValue, uint8_t bHIndex, uint16_t wLength,
 		uint8_t *buff) {
 
 	static const uint8_t bmRequestType[] = {

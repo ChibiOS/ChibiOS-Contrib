@@ -100,7 +100,9 @@ void fsmcInit(void) {
 #endif
 
 #if HAL_USE_SDRAM
-#if (defined(STM32F427xx) || defined(STM32F437xx) || \
+#if (defined(STM32F722xx) || defined(STM32F723xx) || \
+     defined(STM32F732xx) || defined(STM32F733xx) || \
+     defined(STM32F427xx) || defined(STM32F437xx) || \
      defined(STM32F429xx) || defined(STM32F439xx) || \
      defined(STM32F745xx) || defined(STM32F746xx) || \
      defined(STM32F756xx) || defined(STM32F767xx) || \

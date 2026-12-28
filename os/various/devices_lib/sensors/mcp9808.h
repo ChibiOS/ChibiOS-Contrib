@@ -60,8 +60,8 @@
 typedef enum {
     RES_2  = 0x00,  /**< @brief Resolution of 1/2  = 0.5    */
     RES_4  = 0x01,  /**< @brief Resolution of 1/4  = 0.25   */
-    RES_8  = 0x10,  /**< @brief Resolution of 1/8  = 0.125  */
-    RES_16 = 0x11,  /**< @brief Resolution of 1/16 = 0.0625 */
+    RES_8  = 0x02,  /**< @brief Resolution of 1/8  = 0.125  */
+    RES_16 = 0x03,  /**< @brief Resolution of 1/16 = 0.0625 */
 } MCP9808_resolution_t;
 
 /**

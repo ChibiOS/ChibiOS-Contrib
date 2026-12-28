@@ -169,7 +169,7 @@ static void ibnotify(io_buffers_queue_t *bqp) {
     if (buf != NULL) {
       /* Buffer found, starting a new transaction.*/
       usbStartReceiveI(uhdp->config->usbp, uhdp->config->int_out,
-                       buf, SERIAL_USB_BUFFERS_SIZE);
+                       buf, USB_HID_BUFFERS_SIZE);
     }
   }
 }
@@ -350,6 +350,8 @@ void hidConfigureHookI(USBHIDDriver *uhdp) {
  * @retval false        Message not handled.
  */
 bool hidRequestsHook(USBDriver *usbp) {
+  /* Only the report protocol is supported.*/
+  static uint8_t protocol = 1U;
   const USBDescriptor *dp;
 
   if ((usbp->setup[0] & USB_RTYPE_TYPE_MASK) == USB_RTYPE_TYPE_CLASS) {
@@ -358,6 +360,7 @@ bool hidRequestsHook(USBDriver *usbp) {
       usbSetupTransfer(usbp, NULL, 0, NULL);
       return true;
     case HID_GET_PROTOCOL:
+      usbSetupTransfer(usbp, &protocol, 1, NULL);
       return true;
     case HID_SET_REPORT:
       usbSetupTransfer(usbp, NULL, 0, NULL);
@@ -366,6 +369,7 @@ bool hidRequestsHook(USBDriver *usbp) {
       usbSetupTransfer(usbp, NULL, 0, NULL);
       return true;
     case HID_SET_PROTOCOL:
+      usbSetupTransfer(usbp, NULL, 0, NULL);
       return true;
     default:
       return false;
@@ -453,6 +457,7 @@ void hidDataTransmitted(USBDriver *usbp, usbep_t ep) {
  */
 void hidDataReceived(USBDriver *usbp, usbep_t ep) {
   uint8_t *buf;
+  size_t size;
   USBHIDDriver *uhdp = usbp->out_params[ep - 1U];
 
   if (uhdp == NULL) {
@@ -465,8 +470,10 @@ void hidDataReceived(USBDriver *usbp, usbep_t ep) {
   chnAddFlagsI(uhdp, CHN_INPUT_AVAILABLE);
 
   /* Posting the filled buffer in the queue.*/
-  ibqPostFullBufferI(&uhdp->ibqueue,
-                     usbGetReceiveTransactionSizeX(uhdp->config->usbp, ep));
+  size = usbGetReceiveTransactionSizeX(uhdp->config->usbp, ep);
+  if (size > 0U) {
+    ibqPostFullBufferI(&uhdp->ibqueue, size);
+  }
 
   /* The endpoint cannot be busy, we are in the context of the callback,
      so a packet is in the buffer for sure. Trying to get a free buffer

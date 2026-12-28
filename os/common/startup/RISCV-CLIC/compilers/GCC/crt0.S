@@ -243,8 +243,8 @@ endbloop:
 #if CRT0_CALL_CONSTRUCTORS == TRUE
     /* Constructors invocation.*/
     la      s1, __init_array_base__
-    la      t2, __init_array_end__
 initloop:
+    la      t2, __init_array_end__
     bge     s1, t2, endinitloop
     lw      a0, 0(s1)
     jalr    ra, a0, 0
@@ -259,8 +259,8 @@ endinitloop:
 #if CRT0_CALL_DESTRUCTORS == TRUE
     /* Destructors invocation.*/
     la      s1, __fini_array_base__
-    la      t2, __fini_array_end__
 finiloop:
+    la      t2, __fini_array_end__
     bge     s1, t2, endfiniloop
     lw      a0, 0(s1)
     jalr    ra, a0, 0

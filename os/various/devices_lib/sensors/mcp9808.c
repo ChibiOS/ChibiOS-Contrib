@@ -56,8 +56,8 @@
 /* Resolution */
 #define MCP9808_RES_2                  0x00  /* 1/2  = 0.5    */
 #define MCP9808_RES_4                  0x01  /* 1/4  = 0.25   */
-#define MCP9808_RES_8                  0x10  /* 1/8  = 0.125  */
-#define MCP9808_RES_16                 0x11  /* 1/16 = 0.0625 */
+#define MCP9808_RES_8                  0x02  /* 1/8  = 0.125  */
+#define MCP9808_RES_16                 0x03  /* 1/16 = 0.0625 */
 
 /* Time in milli-seconds */
 #define MCP9808_DELAY_ACQUIRE_RES_2   30
@@ -157,7 +157,9 @@ MCP9808_setResolution(MCP9808_drv *drv, MCP9808_resolution_t res) {
 msg_t
 MCP9808_start(MCP9808_drv *drv) {
     drv->cfg &= ~(MCP9808_REG_CONFIG_SHUTDOWN);
-    return _apply_config(drv);
+    msg_t msg = _apply_config(drv);
+    if (msg >= MSG_OK) drv->state = SENSOR_STARTED;
+    return msg;
 }
 
 msg_t

@@ -190,9 +190,10 @@ static void _msd_unload(usbh_baseclassdriver_t *drv) {
 
 	/* disconnect all LUNs */
 	while (lunp) {
+		USBHMassStorageLUNDriver *const next = lunp->next;
 		usbhmsdLUNDisconnect(lunp);
 		_lun_object_deinit(lunp);
-		lunp = lunp->next;
+		lunp = next;
 	}
 
 	usbhEPClose(&msdp->epin);
@@ -263,7 +264,9 @@ static bool _msd_bot_reset(USBHMassStorageDriver *msdp) {
 
 	osalThreadSleepMilliseconds(100);
 
-	return usbhEPReset(&msdp->epin) && usbhEPReset(&msdp->epout);
+	const bool in = usbhEPReset(&msdp->epin);
+	const bool out = usbhEPReset(&msdp->epout);
+	return (in == HAL_SUCCESS) && (out == HAL_SUCCESS);
 }
 
 static msd_bot_result_t _msd_bot_transaction(msd_transaction_t *tran, USBHMassStorageLUNDriver *lunp, void *data) {
@@ -274,7 +277,13 @@ static msd_bot_result_t _msd_bot_transaction(msd_transaction_t *tran, USBHMassSt
 	usbh_urbstatus_t status;
 	USBH_DEFINE_BUFFER(msd_csw_t csw);
 
-	tran->cbw->bCBWLUN = (uint8_t)(lunp - &msdp->luns[0]);
+	/* the LUNs are prepended to the list, the last one is LUN 0 */
+	uint8_t lun = 0;
+	const USBHMassStorageLUNDriver *p;
+	for (p = lunp->next; p != NULL; p = p->next)
+		lun++;
+
+	tran->cbw->bCBWLUN = lun;
 	tran->cbw->dCBWSignature = MSD_CBW_SIGNATURE;
 	tran->cbw->dCBWTag = ++msdp->tag;
 	tran->data_processed = 0;

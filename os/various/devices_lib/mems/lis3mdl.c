@@ -74,7 +74,7 @@ uint8_t lis3mdlReadRegister(I2CDriver *i2cp, uint8_t sad, uint8_t sub,
 
   uint8_t txbuf, rxbuf[2];
 #if defined(STM32F103_MCUCONF)
-  txbuf = LSM303DLHC_SUB_MSB | sub;
+  txbuf = LIS3MDL_SUB_MSB | sub;
   if(message != NULL){
     *message = i2cMasterTransmitTimeout(i2cp, sad, &txbuf, 1, rxbuf, 2,
                                         TIME_INFINITE);

@@ -123,6 +123,7 @@ static void _usage_fault(void) {
 }
 
 static void _init_fault_info(void) {
+	memset(&fault_info, 0, sizeof(fault_info));
 #ifndef FAULT_NO_PRINT
 	msObjectInit(&ms,
 			(uint8_t *)fault_info.decoded_info_string,
@@ -131,8 +132,6 @@ static void _init_fault_info(void) {
 }
 
 static void _save_fault_info(void) {
-	memset(&fault_info, 0, sizeof(fault_info));
-
 	if (currcore->rlist.current) {
 		fault_printf("Thread: 0x%08x, %s",
 				currcore->rlist.current, currcore->rlist.current->name);
