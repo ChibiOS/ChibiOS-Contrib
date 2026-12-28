@@ -364,7 +364,6 @@ static bool data_read_write10(SCSITarget *scsip, const uint8_t *cmd) {
     size_t bs = bdi.blk_size;
     uint8_t *buf = scsip->config->blkbuf;
 
-    /* Number of blocks fitting in the buffer, zero size means one block.*/
     uint32_t max_blocks = 1;
     if (scsip->config->blkbufsize != 0) {
       osalDbgAssert(scsip->config->blkbufsize >= bs, "buffer too small");

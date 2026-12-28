@@ -241,9 +241,7 @@ typedef struct {
    */
   const scsi_unit_serial_number_inquiry_response_t *unit_serial_number_inquiry_response;
   /**
-   * @brief   Size of the data buffer in bytes.
-   * @details Reads and writes transfer as many whole blocks at a time as fit
-   *          in the buffer. Zero means that the buffer holds a single block.
+   * @brief   Size of the data buffer in bytes, zero means one block.
    */
   size_t                        blkbufsize;
 } SCSITargetConfig;

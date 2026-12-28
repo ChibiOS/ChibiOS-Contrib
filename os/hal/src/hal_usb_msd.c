@@ -334,8 +334,7 @@ void msdStop(USBMassStorageDriver *msdp) {
 
 /**
  * @brief   Configures and activates the USB mass storage driver.
- * @note    Data is transferred one block at a time, use @p msdStartBuffered()
- *          with a larger buffer for better performance.
+ * @note    See @p msdStartBuffered() for faster multi-block transfers.
  *
  * @param[in] msdp      pointer to the @p USBMassStorageDriver object
  * @param[in] usbp      pointer to the @p USBDriver object
@@ -344,9 +343,8 @@ void msdStop(USBMassStorageDriver *msdp) {
  *                      by user, must be big enough to store 1 data block
  * @param[in] inquiry   pointer to the SCSI inquiry response structure,
  *                      set it to @p NULL to use default hardcoded value.
- * @param[in] serialInquiry pointer to the SCSI unit serial number inquiry
- *                      response structure, set it to @p NULL to use default
- *                      hardcoded value.
+ * @param[in] serialInquiry unit serial number response or @p NULL for the
+ *                      default
  *
  * @api
  */
@@ -355,29 +353,20 @@ void msdStart(USBMassStorageDriver *msdp, USBDriver *usbp,
               const scsi_inquiry_response_t *inquiry,
               const scsi_unit_serial_number_inquiry_response_t *serialInquiry) {
 
-  /* Zero size, the buffer holds a single block.*/
   msdStartBuffered(msdp, usbp, blkdev, blkbuf, 0, inquiry, serialInquiry);
 }
 
 /**
- * @brief   Configures and activates the USB mass storage driver using a
- *          working area buffer of any size.
- * @details Reads and writes transfer as many whole blocks at a time as fit
- *          in the buffer.
+ * @brief   Same as @p msdStart() but with a buffer of any size.
  *
  * @param[in] msdp      pointer to the @p USBMassStorageDriver object
  * @param[in] usbp      pointer to the @p USBDriver object
  * @param[in] blkdev    pointer to the @p BaseBlockDevice object
- * @param[in] blkbuf    pointer to the working area buffer, must be allocated
- *                      by user
- * @param[in] blkbufsize size of the working area buffer in bytes, must be
- *                      big enough to store 1 data block. Zero means that the
- *                      buffer holds exactly 1 data block.
- * @param[in] inquiry   pointer to the SCSI inquiry response structure,
- *                      set it to @p NULL to use default hardcoded value.
- * @param[in] serialInquiry pointer to the SCSI unit serial number inquiry
- *                      response structure, set it to @p NULL to use default
- *                      hardcoded value.
+ * @param[in] blkbuf    pointer to the working area buffer
+ * @param[in] blkbufsize buffer size in bytes, zero means one data block
+ * @param[in] inquiry   SCSI inquiry response or @p NULL for the default
+ * @param[in] serialInquiry unit serial number response or @p NULL for the
+ *                      default
  *
  * @api
  */
