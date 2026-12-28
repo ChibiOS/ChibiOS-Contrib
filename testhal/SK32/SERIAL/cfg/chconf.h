@@ -98,8 +98,6 @@
  *          of ticks that is safe to specify in a timeout directive.
  *          The value one is not valid, timeouts are rounded up to
  *          this value.
- * @note    Set to zero here because the SK32 port uses its native
- *          SysTick-based ST driver which operates in periodic mode.
  */
 #if !defined(CH_CFG_ST_TIMEDELTA)
 #define CH_CFG_ST_TIMEDELTA                 0

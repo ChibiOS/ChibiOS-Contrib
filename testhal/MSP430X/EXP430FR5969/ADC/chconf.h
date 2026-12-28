@@ -1,5 +1,5 @@
 /*
-    ChibiOS - Copyright (C) 2006..2018 Giovanni Di Sirio
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -72,7 +72,7 @@
  * @note    Allowed values are 16 or 32 bits.
  */
 #if !defined(CH_CFG_ST_RESOLUTION)
-#define CH_CFG_ST_RESOLUTION               16
+#define CH_CFG_ST_RESOLUTION                16
 #endif
 
 /**
@@ -82,7 +82,7 @@
  *          timeouts.
  */
 #if !defined(CH_CFG_ST_FREQUENCY)
-#define CH_CFG_ST_FREQUENCY                1000
+#define CH_CFG_ST_FREQUENCY                 1000
 #endif
 
 /**
@@ -94,7 +94,7 @@
  *          this value.
  */
 #if !defined(CH_CFG_ST_TIMEDELTA)
-#define CH_CFG_ST_TIMEDELTA                0
+#define CH_CFG_ST_TIMEDELTA                 0
 #endif
 
 /** @} */
@@ -407,7 +407,7 @@
  * @note    The default is @p FALSE.
  */
 #if !defined(CH_DBG_ENABLE_ASSERTS)
-#define CH_DBG_ENABLE_ASSERTS              TRUE
+#define CH_DBG_ENABLE_ASSERTS               TRUE
 #endif
 
 /**
@@ -416,7 +416,7 @@
  * @note    The default is @p FALSE.
  */
 #if !defined(CH_DBG_ENABLE_STACK_CHECK)
-#define CH_DBG_ENABLE_STACK_CHECK          TRUE
+#define CH_DBG_ENABLE_STACK_CHECK           TRUE
 #endif
 
 /** @} */
@@ -431,20 +431,20 @@
 /**
  * @brief   System initialization hook.
  */
-#define CH_CFG_SYSTEM_INIT_HOOK() {                                        \
+#define CH_CFG_SYSTEM_INIT_HOOK() {                                         \
 }
 
 /**
  * @brief   Threads descriptor structure extension.
  * @details User fields added to the end of the @p thread_t structure.
  */
-#define CH_CFG_THREAD_EXT_FIELDS                                           \
+#define CH_CFG_THREAD_EXT_FIELDS                                            \
   /* Add threads custom fields here.*/
 
 /**
  * @brief   Threads initialization hook.
  */
-#define CH_CFG_THREAD_EXT_INIT_HOOK(tr) {                                  \
+#define CH_CFG_THREAD_EXT_INIT_HOOK(tr) {                                   \
   /* Add custom threads initialization code here.*/                         \
 }
 
@@ -460,7 +460,7 @@
  *          should be invoked from here.
  * @note    This macro can be used to activate a power saving mode.
  */
-#define CH_CFG_IDLE_ENTER_HOOK() {                                         \
+#define CH_CFG_IDLE_ENTER_HOOK() {                                          \
 }
 
 /**
@@ -469,13 +469,13 @@
  *          should be invoked from here.
  * @note    This macro can be used to deactivate a power saving mode.
  */
-#define CH_CFG_IDLE_LEAVE_HOOK() {                                         \
+#define CH_CFG_IDLE_LEAVE_HOOK() {                                          \
 }
 
 /**
  * @brief   System halt hook.
  */
-#define CH_CFG_SYSTEM_HALT_HOOK(reason) {                                  \
+#define CH_CFG_SYSTEM_HALT_HOOK(reason) {                                   \
 }
 
 /** @} */
