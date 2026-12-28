@@ -56,8 +56,7 @@ GPTDriver GPTD_BFTM1;
 static void gpt_lld_handler(GPTDriver *gptp) {
     if(gptp->BFTM->SR & BFTM_SR_MIF){
         gptp->BFTM->SR = 0;
-        if(gptp->config->callback)
-            gptp->config->callback(gptp);
+        _gpt_isr_invoke_cb(gptp);
     }
 }
 

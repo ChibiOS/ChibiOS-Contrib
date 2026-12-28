@@ -74,7 +74,7 @@ void wdg_lld_init(void) {
  * @notapi
  */
 void wdg_lld_start(WDGDriver *wdgp) {
-    if (~(wdgp->wdg->CSR & WDT_CSR_WDTLOCK)) {
+    if (!(wdgp->wdg->CSR & WDT_CSR_WDTLOCK)) {
         /* Enable WDT clock and disable write protect lock.*/
         CKCU->APBCCR1 |= CKCU_APBCCR1_WDTREN;
         wdgp->wdg->PR = WDT_DISABLE_PROTECT_KEY;
@@ -88,7 +88,9 @@ void wdg_lld_start(WDGDriver *wdgp) {
         wdgp->wdg->CSR = WDT_CSR_WDTSRC_LSI;
 #endif
         CKCU->MCUDBGCR &= ~CKCU_MCUDBGCR_DBWDT;
-        CKCU->MCUDBGCR |= wdgp->config->dbwdt;
+        if (wdgp->config->dbwdt) {
+            CKCU->MCUDBGCR |= CKCU_MCUDBGCR_DBWDT;
+        }
 
         /* Start.*/
         wdgp->wdg->MR0 |= WDT_MR0_WDTEN;
