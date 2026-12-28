@@ -216,7 +216,7 @@ OSAL_IRQ_HANDLER(KINETIS_PORTE_IRQ_VECTOR) {
  * @notapi
  */
 void _pal_lld_init(const PALConfig *config) {
-  int i, j;
+  unsigned i, j;
 
   /* Enable clocking on all Ports */
   SIM->SCGC5 |= SIM_SCGC5_PORTA |
@@ -266,7 +266,7 @@ void _pal_lld_init(const PALConfig *config) {
 void _pal_lld_setgroupmode(ioportid_t port,
                            ioportmask_t mask,
                            iomode_t mode) {
-  int i;
+  unsigned i;
 
   for (i = 0; i < PADS_PER_PORT; i++) {
     if ((mask & ((uint32_t)1 << i)) != 0U) {

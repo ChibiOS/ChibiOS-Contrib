@@ -252,6 +252,13 @@
 #endif
 
 /**
+ * @brief   RTC Low Power clock source.
+ */
+#if !defined(WB32_RTCLP_SEL) || defined(__DOXYGEN__)
+#define WB32_RTCLP_SEL                         WB32_RTCSEL_NOCLOCK
+#endif
+
+/**
  * @brief   Crystal PLL pre-divider.
  * @note    This setting has only effect if the PLL is selected as the
  *          system clock source.
@@ -510,6 +517,8 @@
  */
 #if (WB32_RTCSEL == WB32_RTCSEL_LSE) || defined(__DOXYGEN__)
 #define WB32_RTCCLK                            WB32_LSECLK
+#elif WB32_RTCSEL == WB32_RTCSEL_LSI
+#define WB32_RTCCLK                            WB32_LSICLK
 #elif WB32_RTCSEL == WB32_RTCSEL_HSEDIV
 #define WB32_RTCCLK                            (WB32_HSECLK / 128)
 #elif WB32_RTCSEL == WB32_RTCSEL_NOCLOCK

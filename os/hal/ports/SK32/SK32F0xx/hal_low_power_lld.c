@@ -25,9 +25,9 @@
 
 #include "hal.h"
 
-#if (SK32_HAL_USE_LOWPOWER == TRUE) || defined(__DOXYGEN__)
-
 #include "hal_low_power_lld.h"
+
+#if (SK32_HAL_USE_LOWPOWER == TRUE) || defined(__DOXYGEN__)
 
 /*===========================================================================*/
 /* Driver local definitions.                                                 */

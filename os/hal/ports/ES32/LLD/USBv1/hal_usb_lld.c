@@ -293,11 +293,6 @@ int usbd_ep_clear_stall(const uint8_t ep)
     return 0;
 }
 
-int usbd_ep_is_stalled(const uint8_t ep, uint8_t *stalled)
-{
-    return 0;
-}
-
 int es_usb_ep_out_data_avail(uint8_t ep_addr)
 {
     return ald_usb_ep_data_avail(USB_EP_GET_IDX(ep_addr));
@@ -1074,6 +1069,8 @@ void usb_lld_disable_endpoints(USBDriver *usbp)
  */
 usbepstatus_t usb_lld_get_status_out(USBDriver *usbp, usbep_t ep)
 {
+  (void)usbp;
+
     if (!g_musb_udc.out_ep[ep].ep_enable)
         return EP_STATUS_DISABLED;
 
@@ -1107,6 +1104,8 @@ usbepstatus_t usb_lld_get_status_out(USBDriver *usbp, usbep_t ep)
  */
 usbepstatus_t usb_lld_get_status_in(USBDriver *usbp, usbep_t ep)
 {
+  (void)usbp;
+
     if (!g_musb_udc.in_ep[ep].ep_enable)
         return EP_STATUS_DISABLED;
 
@@ -1142,6 +1141,9 @@ usbepstatus_t usb_lld_get_status_in(USBDriver *usbp, usbep_t ep)
  */
 void usb_lld_read_setup(USBDriver *usbp, usbep_t ep, uint8_t *buf)
 {
+  (void)usbp;
+  (void)ep;
+
     uint8_t i,*setup_buf;
     
     setup_buf = (uint8_t *)(&g_musb_udc.setup);
@@ -1165,7 +1167,12 @@ void usb_lld_start_out(USBDriver *usbp, usbep_t ep)
 }
 
 /*user_callback*/
-__attribute__((weak)) void es_usb_lld_start_in_user_callback(uint8_t ep,uint8_t * buf , uint32_t len) {}
+__attribute__((weak)) void es_usb_lld_start_in_user_callback(uint8_t ep,uint8_t * buf , uint32_t len)
+{
+  (void)ep;
+  (void)buf;
+  (void)len;
+}
 
 /**
  * @brief   Starts a transmit operation on an IN endpoint.
@@ -1192,6 +1199,8 @@ void usb_lld_start_in(USBDriver *usbp, usbep_t ep)
  */
 void usb_lld_stall_out(USBDriver *usbp, usbep_t ep)
 {
+  (void)usbp;
+
     uint8_t ep_idx = USB_EP_GET_IDX(ep);
     uint8_t old_ep_idx;
 
@@ -1216,6 +1225,8 @@ void usb_lld_stall_out(USBDriver *usbp, usbep_t ep)
  */
 void usb_lld_stall_in(USBDriver *usbp, usbep_t ep)
 {
+  (void)usbp;
+
     uint8_t ep_idx = USB_EP_GET_IDX(ep);
     uint8_t old_ep_idx;
 
@@ -1240,6 +1251,8 @@ void usb_lld_stall_in(USBDriver *usbp, usbep_t ep)
  */
 void usb_lld_clear_out(USBDriver *usbp, usbep_t ep)
 {
+  (void)usbp;
+
     uint8_t ep_idx = USB_EP_GET_IDX(ep);
     uint8_t old_ep_idx;
 
@@ -1261,6 +1274,8 @@ void usb_lld_clear_out(USBDriver *usbp, usbep_t ep)
  */
 void usb_lld_clear_in(USBDriver *usbp, usbep_t ep)
 {
+  (void)usbp;
+
     uint8_t ep_idx = USB_EP_GET_IDX(ep);
     uint8_t old_ep_idx;
 
@@ -1274,7 +1289,8 @@ void usb_lld_clear_in(USBDriver *usbp, usbep_t ep)
 
 void usb_lld_end_setup(USBDriver *usbp, usbep_t ep)
 {
-    
+  (void)usbp;
+  (void)ep;
 }
 
 #endif /* HAL_USE_USB == TRUE */

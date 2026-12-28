@@ -17,29 +17,6 @@
 #include "ch.h"
 #include "hal.h"
 #include "usbdfu.h"
-#include <string.h>
-
-#define CM_RESET_VECTOR_OFFSET    4
-
-static void jump_to_application(void) __attribute__ ((noreturn));
-
-static void jump_to_application(void) {
-
-    /* Use the application's vector table */
-    // Copy Vector Table to RAM_START(0x10000000)
-    memcpy((void*) 0x10000000, (void*)APP_BASE, 512);
-    // Switch Vector Table
-    LPC_SYSCON->SYSMEMREMAP = 0x1; // User RAM mode
-
-    /* Initialize the application's stack pointer */
-    __set_MSP(*((volatile uint32_t*)(APP_BASE)));
-    uint32_t target_start = *((volatile uint32_t*)(APP_BASE + CM_RESET_VECTOR_OFFSET));
-    uint32_t initial_sp = *((volatile uint32_t*)(APP_BASE));
-    /* Jump to the application entry point */
-    __ASM volatile ("mov sp, %0\n" "bx %1" : : "r" (initial_sp), "r" (target_start) : );
-
-    while (1) {}
-}
 
 /*
  * Application entry point.

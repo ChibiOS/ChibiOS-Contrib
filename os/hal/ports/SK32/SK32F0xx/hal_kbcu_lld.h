@@ -35,6 +35,10 @@
 #ifndef HAL_KBCU_LLD_H
 #define HAL_KBCU_LLD_H
 
+#if !defined(HAL_USE_KBCU) || defined(__DOXYGEN__)
+#define HAL_USE_KBCU                        FALSE
+#endif
+
 #if (HAL_USE_KBCU == TRUE) || defined(__DOXYGEN__)
 
 /*===========================================================================*/

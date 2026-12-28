@@ -673,6 +673,8 @@ void usb_lld_disable_endpoints(USBDriver *usbp) {
  * @notapi
  */
 usbepstatus_t usb_lld_get_status_out(USBDriver *usbp, usbep_t ep) {
+  (void)usbp;
+
   if (BUF_CTRL(ep).OUT & USB_BUFFER_STALL) {
     return EP_STATUS_STALLED;
   }
@@ -695,6 +697,8 @@ usbepstatus_t usb_lld_get_status_out(USBDriver *usbp, usbep_t ep) {
  * @notapi
  */
 usbepstatus_t usb_lld_get_status_in(USBDriver *usbp, usbep_t ep) {
+  (void)usbp;
+
   if (BUF_CTRL(ep).IN & USB_BUFFER_STALL) {
     return EP_STATUS_STALLED;
   }
@@ -773,6 +777,8 @@ void usb_lld_start_in(USBDriver *usbp, usbep_t ep) {
  * @notapi
  */
 void usb_lld_stall_out(USBDriver *usbp, usbep_t ep) {
+  (void)usbp;
+
     if (ep == 0) {
         USB->SET.EPSTALLARM = USB_EP_STALL_ARM_EP0_OUT;
     }
@@ -788,6 +794,8 @@ void usb_lld_stall_out(USBDriver *usbp, usbep_t ep) {
  * @notapi
  */
 void usb_lld_stall_in(USBDriver *usbp, usbep_t ep) {
+  (void)usbp;
+
     if (ep == 0) {
         USB->SET.EPSTALLARM = USB_EP_STALL_ARM_EP0_IN;
     }

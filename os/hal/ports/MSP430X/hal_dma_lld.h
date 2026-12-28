@@ -27,6 +27,13 @@
 #ifndef HAL_MSP430X_DMA_H
 #define HAL_MSP430X_DMA_H
 
+/**
+ * @brief   Enables the DMA driver.
+ */
+#if !defined(HAL_USE_DMA) || defined(__DOXYGEN__)
+#define HAL_USE_DMA FALSE
+#endif
+
 #if (HAL_USE_DMA == TRUE) || defined(__DOXYGEN__)
 
 /*===========================================================================*/

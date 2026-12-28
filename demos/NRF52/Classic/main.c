@@ -92,7 +92,7 @@ static void cmd_watchdog(BaseSequentialStream *chp, int argc, char *argv[]) {
 	return;
     }
     int timeout = atoi(argv[1]);
-    if ((timeout < 0) || (timeout > (WDG_MAX_TIMEOUT_MS/1000)))
+    if ((timeout < 0) || (timeout > (int)(WDG_MAX_TIMEOUT_MS/1000)))
 	goto usage;
 
     if (watchdog_started) {
