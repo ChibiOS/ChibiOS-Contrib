@@ -156,10 +156,12 @@
 /* Driver exported variables.                                                */
 /*===========================================================================*/
 
+#if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
 /**
  * @brief   Event records for all GPIO channels.
  */
 palevent_t _pal_events[TIVA_GPIO_PINS];
+#endif
 
 /*===========================================================================*/
 /* Driver local variables and types.                                         */
@@ -283,6 +285,7 @@ static void gpio_irq_enable(void)
 }
 #endif
 
+#if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
 #define gpio_serve_irq(mask, pin, channel) {                                \
                                                                             \
   if ((mask) & (1U << (pin))) {                                         \
@@ -807,6 +810,7 @@ OSAL_IRQ_HANDLER(TIVA_GPIOT_HANDLER)
   OSAL_IRQ_EPILOGUE();
 }
 #endif
+#endif /* PAL_USE_CALLBACKS || PAL_USE_WAIT */
 
 /*===========================================================================*/
 /* Driver exported functions.                                                */

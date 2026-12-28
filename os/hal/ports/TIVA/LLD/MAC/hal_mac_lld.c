@@ -164,12 +164,10 @@ static void mii_find_phy(MACDriver *macp)
   uint32_t i;
 
 #if TIVA_MAC_PHY_TIMEOUT > 0
-  rtcnt_t start = chSysGetRealtimeCounterX();
-  rtcnt_t timeout  = start + MS2RTC(STM32_HCLK,STM32_MAC_PHY_TIMEOUT);
-  rtcnt_t time = start;
-  while (chSysIsCounterWithinX(time, start, timeout)) {
+  unsigned n = TIVA_MAC_PHY_TIMEOUT;
+  do {
 #endif
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i <= 31; i++) {
       macp->phyaddr = i << 11;
       HWREG(EMAC0_BASE + EMAC_O_MIIDATA) = (i << 6) | MACMIIADDR_CR;
       if ((mii_read(macp, TIVA_ID1) == (BOARD_PHY_ID >> 16)) &&
@@ -178,8 +176,8 @@ static void mii_find_phy(MACDriver *macp)
       }
     }
 #if TIVA_MAC_PHY_TIMEOUT > 0
-    time = chSysGetRealtimeCounterX();
-  }
+    n--;
+  } while (n > 0);
 #endif
   /* Wrong or defective board.*/
   osalSysHalt("MAC failure");
@@ -216,33 +214,31 @@ static void mac_lld_set_address(const uint8_t *p)
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
 
-CH_IRQ_HANDLER(TIVA_MAC_HANDLER)
+OSAL_IRQ_HANDLER(TIVA_MAC_HANDLER)
 {
+  MACDriver *macp = &ETHD1;
   uint32_t dmaris;
 
-  CH_IRQ_PROLOGUE();
+  OSAL_IRQ_PROLOGUE();
 
   dmaris = HWREG(EMAC0_BASE + EMAC_O_DMARIS);
   HWREG(EMAC0_BASE + EMAC_O_DMARIS) = dmaris & 0x0001FFFF; /* Clear status bits.*/
 
-  if (dmaris & (1 << 6)) {
-    /* Data Received.*/
-    osalSysLockFromISR();
-    osalThreadDequeueAllI(&ETHD1.rdqueue, MSG_RESET);
-#if MAC_USE_EVENTS
-    osalEventBroadcastFlagsI(&ETHD1.rdevent, 0);
-#endif
-    osalSysUnlockFromISR();
+  if ((dmaris & ((1 << 6) | (1 << 0))) != 0) {
+    if ((dmaris & (1 << 0)) != 0) {
+      /* Data Transmitted.*/
+      __mac_tx_wakeup(macp);
+    }
+
+    if ((dmaris & (1 << 6)) != 0) {
+      /* Data Received.*/
+      __mac_rx_wakeup(macp);
+    }
+
+    __mac_callback(macp);
   }
 
-  if (dmaris & (1 << 0)) {
-    /* Data Transmitted.*/
-    osalSysLockFromISR();
-    osalThreadDequeueAllI(&ETHD1.tdqueue, MSG_RESET);
-    osalSysUnlockFromISR();
-  }
-
-  CH_IRQ_EPILOGUE();
+  OSAL_IRQ_EPILOGUE();
 }
 
 /*===========================================================================*/
@@ -332,7 +328,7 @@ void mac_lld_init(void)
   /* PHY soft reset procedure.*/
   mii_write(&ETHD1, MII_BMCR, BMCR_RESET);
 #if defined(BOARD_PHY_RESET_DELAY)
-  chSysPolledDelayX(BOARD_PHY_RESET_DELAY);
+  osalSysPolledDelayX(BOARD_PHY_RESET_DELAY);
 #endif
   while (mii_read(&ETHD1, MII_BMCR) & BMCR_RESET)
     ;
@@ -486,15 +482,12 @@ msg_t mac_lld_get_transmit_descriptor(MACDriver *macp,
   if (!macp->link_up)
     return MSG_TIMEOUT;
 
-  osalSysLock();
-
   /* Get Current TX descriptor.*/
   tdes = macp->txptr;
 
   /* Ensure that descriptor isn't owned by the Ethernet DMA or locked by
      another thread.*/
   if (tdes->tdes0 & (TIVA_TDES0_OWN) || (tdes->locked)) {
-    osalSysUnlock();
     return MSG_TIMEOUT;
   }
 
@@ -503,8 +496,6 @@ msg_t mac_lld_get_transmit_descriptor(MACDriver *macp,
 
   /* Next TX descriptor to use.*/
   macp->txptr = (tiva_eth_tx_descriptor_t *)tdes->tdes3;
-
-  osalSysUnlock();
 
   /* Set the buffer size and configuration.*/
   tdp->offset   = 0;
@@ -561,8 +552,6 @@ msg_t mac_lld_get_receive_descriptor(MACDriver *macp,
 {
   tiva_eth_rx_descriptor_t *rdes;
 
-  osalSysLock();
-
   /* Get Current RX descriptor.*/
   rdes = macp->rxptr;
 
@@ -581,7 +570,6 @@ msg_t mac_lld_get_receive_descriptor(MACDriver *macp,
       rdp->physdesc = rdes;
       macp->rxptr   = (tiva_eth_rx_descriptor_t *)rdes->rdes3;
 
-      osalSysUnlock();
       return MSG_OK;
     }
     /* Invalid frame found, purging.*/
@@ -592,7 +580,6 @@ msg_t mac_lld_get_receive_descriptor(MACDriver *macp,
   /* Next descriptor to check.*/
   macp->rxptr = rdes;
 
-  osalSysUnlock();
   return MSG_TIMEOUT;
 }
 
@@ -616,9 +603,9 @@ void mac_lld_release_receive_descriptor(MACReceiveDescriptor *rdp)
   rdp->physdesc->rdes0 = TIVA_RDES0_OWN;
 
   /* If the DMA engine is stalled then a restart request is issued.*/
-  if ((HWREG(EMAC0_BASE + EMAC_O_STATUS) & (0xf << 17)) == (4 << 17)) {
+  if ((HWREG(EMAC0_BASE + EMAC_O_DMARIS) & (0x7 << 17)) == (4 << 17)) {
     HWREG(EMAC0_BASE + EMAC_O_DMARIS)   = (1 << 7);
-    HWREG(EMAC0_BASE + EMAC_O_TXPOLLD) = 1; /* Any value is OK.*/
+    HWREG(EMAC0_BASE + EMAC_O_RXPOLLD) = 1; /* Any value is OK.*/
   }
 
   osalSysUnlock();

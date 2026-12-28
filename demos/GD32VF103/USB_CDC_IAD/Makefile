@@ -70,7 +70,7 @@ endif
 PROJECT = usbcdc
 
 # Target settings.
-MCU_ARCH = rv32imac
+MCU_ARCH = rv32imac_zicsr
 MCU_ABI = ilp32
 MCU_CMODEL = medlow
 

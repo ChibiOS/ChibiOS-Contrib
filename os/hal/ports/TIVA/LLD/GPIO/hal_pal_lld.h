@@ -1095,7 +1095,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_get_pad_event(port, pad)                                    \
-  &_pal_events[((((((uint32_t)port - (uint32_t)GPIOA) >> 12) & 0x1FU) * 8) + pad)];
+  &_pal_events[((((((uint32_t)port - (uint32_t)GPIOA) >> 12) & 0x1FU) * 8) + pad)]
 
 /**
  * @brief   Returns a PAL event structure associated to a line.
@@ -1113,7 +1113,9 @@ typedef uint32_t iopadid_t;
 
 #if !defined(__DOXYGEN__)
 extern const PALConfig pal_default_config;
+#if PAL_USE_CALLBACKS || PAL_USE_WAIT
 extern palevent_t _pal_events[TIVA_GPIO_PINS];
+#endif
 #endif
 
 #ifdef __cplusplus

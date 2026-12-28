@@ -291,30 +291,6 @@ typedef enum {
 } adcerror_t;
 
 /**
- * @brief   Type of a structure representing an ADC driver.
- */
-typedef struct ADCDriver ADCDriver;
-
-/**
- * @brief   ADC notification callback type.
- *
- * @param[in] adcp      pointer to the @p ADCDriver object triggering the
- *                      callback
- * @param[in] buffer    pointer to the most recent samples data
- * @param[in] n         number of buffer rows available starting from @p buffer
- */
-typedef void (*adccallback_t)(ADCDriver * adcp, adcsample_t * buffer, size_t n);
-
-/**
- * @brief   ADC error callback type.
- *
- * @param[in] adcp      pointer to the @p ADCDriver object triggering the
- *                      callback
- * @param[in] err       ADC error code
- */
-typedef void (*adcerrorcallback_t)(ADCDriver * adcp, adcerror_t err);
-
-/**
  * @brief MSP430X ADC register structure.
  */
 typedef struct {
@@ -352,139 +328,56 @@ typedef struct {
   uint16_t CAL_ADC_25VREF_FACTOR;
 } msp430x_ref_cal_t;
 
-/**
- * @brief   Conversion group configuration structure.
- * @details This implementation-dependent structure describes a conversion
- *          operation.
- * @note    The use of this configuration structure requires knowledge of
- *          MSP430X ADC cell registers interface, please refer to the MSP430X
- *          reference manual for details.
- */
-typedef struct {
-  /**
-   * @brief   Enables the circular buffer mode for the group.
-   */
-  bool circular;
-  /**
-   * @brief   Number of the analog channels belonging to the conversion group.
-   */
-  adc_channels_num_t num_channels;
-  /**
-   * @brief   Callback function associated to the group or @p NULL.
-   */
-  adccallback_t end_cb;
-  /**
-   * @brief   Error callback or @p NULL.
-   */
-  adcerrorcallback_t error_cb;
-  /* End of the mandatory fields.*/
-  /**
-   * @brief   Sequence of analog channels belonging to the conversion group.
-   * @note    Only the first num_channels are valid.
-   */
-  uint8_t channels[32];
-  /**
-   * @brief   Sample resolution
-   */
-  MSP430XADCResolution res;
-  /**
-   * @brief   Sampling time in clock cycles
-   */
-  MSP430XADCSampleRates rate;
-  /**
-   * @brief   Voltage references to use
-   */
-  MSP430XADCReferences ref;
-  /**
-   * @brief   VREF source
-   */
-  MSP430XREFSources vref_src;
-} ADCConversionGroup;
-
-/**
- * @brief   Driver configuration structure.
- * @note    It could be empty on some architectures.
- */
-typedef struct {
-#if MSP430X_ADC_EXCLUSIVE_DMA == TRUE || defined(__DOXYGEN__)
-  /**
-   * @brief The index of the DMA channel.
-   * @note  This may be >MSP430X_DMA_CHANNELS to indicate that exclusive DMA
-   *        is not used.
-   */
-  uint8_t dma_index;
-#endif
-} ADCConfig;
-
-/**
- * @brief   Structure representing an ADC driver.
- */
-struct ADCDriver {
-  /**
-   * @brief Driver state.
-   */
-  adcstate_t state;
-  /**
-   * @brief Current configuration data.
-   */
-  const ADCConfig * config;
-  /**
-   * @brief Current samples buffer pointer or @p NULL.
-   */
-  adcsample_t * samples;
-  /**
-   * @brief Current samples buffer depth or @p 0.
-   */
-  size_t depth;
-  /**
-   * @brief Current conversion group pointer or @p NULL.
-   */
-  const ADCConversionGroup * grpp;
-#if (ADC_USE_WAIT == TRUE) || defined(__DOXYGEN__)
-  /**
-   * @brief Waiting thread.
-   */
-  thread_reference_t thread;
-#endif
-#if (ADC_USE_MUTUAL_EXCLUSION == TRUE) || defined(__DOXYGEN__)
-  /**
-   * @brief Mutex protecting the peripheral.
-   */
-  mutex_t mutex;
-#endif
-#if defined(ADC_DRIVER_EXT_FIELDS)
-  ADC_DRIVER_EXT_FIELDS
-#endif
-  /* End of the mandatory fields.*/
-  /**
-   * @brief Base address of ADC12_B registers
-   */
-  msp430x_adc_reg_t * regs;
-  /**
-   * @brief DMA request structure
-   */
-  msp430x_dma_req_t req;
-  /**
-   * @brief ADC calibration structure from TLV
-   */
-  msp430x_adc_cal_t * adc_cal;
-  /**
-   * @brief REF calibration structure from TLV
-   */
-  msp430x_ref_cal_t * ref_cal;
-  /**
-   * @brief Count of times DMA callback has been called
-   */
-  uint8_t count;
-  /**
-   * @brief DMA stream
-   */
-  msp430x_dma_ch_t dma;
-};
-
 /*===========================================================================*/
 /* Driver macros.                                                            */
 /*===========================================================================*/
+
+/**
+ * @brief   Low level fields of the ADC driver structure.
+ */
+#define adc_lld_driver_fields                                               \
+  /* Base address of the ADC12_B registers.*/                               \
+  msp430x_adc_reg_t         *regs;                                          \
+  /* DMA request structure.*/                                               \
+  msp430x_dma_req_t         req;                                            \
+  /* ADC calibration structure from TLV.*/                                  \
+  msp430x_adc_cal_t         *adc_cal;                                       \
+  /* REF calibration structure from TLV.*/                                  \
+  msp430x_ref_cal_t         *ref_cal;                                       \
+  /* Number of DMA callbacks received.*/                                    \
+  uint8_t                   count;                                          \
+  /* DMA stream.*/                                                          \
+  msp430x_dma_ch_t          dma;
+
+/**
+ * @brief   Low level fields of the ADC configuration structure.
+ * @note    A @p dma_index of @p MSP430X_DMA_CHANNELS or more disables the
+ *          exclusive DMA mode.
+ */
+#if MSP430X_ADC_EXCLUSIVE_DMA == TRUE || defined(__DOXYGEN__)
+#define adc_lld_config_fields                                               \
+  /* Index of the DMA channel.*/                                            \
+  uint8_t                   dma_index;
+#else
+#define adc_lld_config_fields                                               \
+  /* Dummy configuration, it is not needed.*/                               \
+  uint8_t                   dummy;
+#endif
+
+/**
+ * @brief   Low level fields of the ADC conversion group structure.
+ */
+#define adc_lld_configuration_group_fields                                  \
+  /* Channels sequence, only the first num_channels are valid.*/            \
+  uint8_t                   channels[32];                                   \
+  /* Sample resolution.*/                                                   \
+  MSP430XADCResolution      res;                                            \
+  /* Sampling time in clock cycles.*/                                       \
+  MSP430XADCSampleRates     rate;                                           \
+  /* Voltage references.*/                                                  \
+  MSP430XADCReferences      ref;                                            \
+  /* VREF source.*/                                                         \
+  MSP430XREFSources         vref_src;
 
 /*===========================================================================*/
 /* External declarations.                                                    */
