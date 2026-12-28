@@ -150,7 +150,7 @@ void qei_lld_init(void) {
  * @notapi
  */
 void qei_lld_start(QEIDriver *qeip) {
-  osalDbgAssert((qeip->config->min == 0) || (qeip->config->max == 0),
+  osalDbgAssert((qeip->config->min == 0) && (qeip->config->max == 0),
 		"only min/max set to 0 is supported");
 
   if (qeip->state == QEI_STOP) {
@@ -258,12 +258,12 @@ void qei_lld_stop(QEIDriver *qeip) {
       rccDisableTIM5();
     }
 #endif
-  }
 #if STM32_QEI_USE_TIM8
     if (&QEID8 == qeip) {
       rccDisableTIM8();
     }
 #endif
+  }
 }
 
 /**

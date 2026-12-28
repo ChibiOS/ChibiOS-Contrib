@@ -235,7 +235,9 @@ void ltdcInit(void) {
   /* Enable the LTDC clock.*/
 #if defined(STM32H7)
   RCC->APB3ENR |= RCC_APB3ENR_LTDCEN; /* Enable LTDC clock. */
-#else defined(STM32F4)
+#elif defined(STM32F7)
+  RCC->DCKCFGR1 = (RCC->DCKCFGR1 & ~RCC_DCKCFGR1_PLLSAIDIVR) | (2 << 16); /* /8 */
+#elif defined(STM32F4)
   RCC->DCKCFGR = (RCC->DCKCFGR & ~RCC_DCKCFGR_PLLSAIDIVR) | (2 << 16); /* /8 */
 #endif
   rccEnableLTDC(false);
@@ -731,7 +733,7 @@ void ltdcReloadS(LTDCDriver *ltdcp, bool immediately) {
     chSchGoSleepS(CH_STATE_SUSPENDED);
   }
 #else
-  while (LTDC->SRCR & LTDC_SRCR_IMR)
+  while (LTDC->SRCR & (LTDC_SRCR_IMR | LTDC_SRCR_VBR))
     chSchDoYieldS();
   ltdcp->state = LTDC_READY;
 #endif
@@ -769,11 +771,7 @@ bool ltdcIsDitheringEnabledI(LTDCDriver *ltdcp) {
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
 
-#if defined(STM32H7)
   return (LTDC->GCR & LTDC_GCR_DEN) != 0;
-#else
-  return (LTDC->GCR & LTDC_GCR_DTEN) != 0;
-#endif
 }
 
 /**
@@ -809,11 +807,7 @@ void ltdcEnableDitheringI(LTDCDriver *ltdcp) {
   osalDbgCheckClassI();
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
-#if defined(STM32H7)
   LTDC->GCR |= LTDC_GCR_DEN;
-#else
-  LTDC->GCR |= LTDC_GCR_DTEN;
-#endif
 }
 
 /**
@@ -847,11 +841,7 @@ void ltdcDisableDitheringI(LTDCDriver *ltdcp) {
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
 
-#if defined(STM32H7)
   LTDC->GCR &= ~LTDC_GCR_DEN;
-#else
-  LTDC->GCR &= ~LTDC_GCR_DTEN;
-#endif
 }
 
 /**
@@ -1254,7 +1244,7 @@ bool ltdcBgIsEnabledI(LTDCDriver *ltdcp) {
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
 
-  return (LTDC_Layer1->CR & ~LTDC_LxCR_LEN) != 0;
+  return (LTDC_Layer1->CR & LTDC_LxCR_LEN) != 0;
 }
 
 /**
@@ -1357,7 +1347,7 @@ bool ltdcBgIsPaletteEnabledI(LTDCDriver *ltdcp) {
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
 
-  return (LTDC_Layer1->CR & ~LTDC_LxCR_CLUTEN) != 0;
+  return (LTDC_Layer1->CR & LTDC_LxCR_CLUTEN) != 0;
 }
 
 /**
@@ -1627,7 +1617,7 @@ bool ltdcBgIsKeyingEnabledI(LTDCDriver *ltdcp) {
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
 
-  return (LTDC_Layer1->CR & ~LTDC_LxCR_COLKEN) != 0;
+  return (LTDC_Layer1->CR & LTDC_LxCR_COLKEN) != 0;
 }
 
 /**
@@ -2504,7 +2494,7 @@ bool ltdcFgIsEnabledI(LTDCDriver *ltdcp) {
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
 
-  return (LTDC_Layer2->CR & ~LTDC_LxCR_LEN) != 0;
+  return (LTDC_Layer2->CR & LTDC_LxCR_LEN) != 0;
 }
 
 /**
@@ -2607,7 +2597,7 @@ bool ltdcFgIsPaletteEnabledI(LTDCDriver *ltdcp) {
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
 
-  return (LTDC_Layer2->CR & ~LTDC_LxCR_CLUTEN) != 0;
+  return (LTDC_Layer2->CR & LTDC_LxCR_CLUTEN) != 0;
 }
 
 /**
@@ -2877,7 +2867,7 @@ bool ltdcFgIsKeyingEnabledI(LTDCDriver *ltdcp) {
   osalDbgCheck(ltdcp == &LTDCD1);
   (void)ltdcp;
 
-  return (LTDC_Layer2->CR & ~LTDC_LxCR_COLKEN) != 0;
+  return (LTDC_Layer2->CR & LTDC_LxCR_COLKEN) != 0;
 }
 
 /**
@@ -3672,7 +3662,7 @@ void ltdcFgSetConfig(LTDCDriver *ltdcp, const ltdc_laycfg_t *cfgp) {
  */
 size_t ltdcBitsPerPixel(ltdc_pixfmt_t fmt) {
 
-  osalDbgAssert(fmt < LTDC_MAX_PIXFMT_ID, "invalid format");
+  osalDbgAssert(fmt <= LTDC_MAX_PIXFMT_ID, "invalid format");
 
   return (size_t)ltdc_bpp[(unsigned)fmt];
 }

@@ -75,14 +75,19 @@
  * @brief   CRC1 DMA interrupt priority level setting.
  */
 #if !defined(STM32_CRC_CRC1_DMA_IRQ_PRIORITY) || defined(__DOXYGEN__)
-#define STM32_CRC_CRC1_DMA_IRQ_PRIORITY     1
+#define STM32_CRC_CRC1_DMA_IRQ_PRIORITY     3
 #endif
 
 /**
  * @brief   CRC1 DMA STREAM to use when performing CRC calculation.
  */
 #if !defined(STM32_CRC_CRC1_DMA_STREAM) || defined(__DOXYGEN__)
-#define STM32_CRC_CRC1_DMA_STREAM           STM32_DMA1_STREAM2
+#if STM32_ADVANCED_DMA
+/* Only DMA2 supports memory to memory transfers.*/
+#define STM32_CRC_CRC1_DMA_STREAM           STM32_DMA_STREAM_ID(2, 2)
+#else
+#define STM32_CRC_CRC1_DMA_STREAM           STM32_DMA_STREAM_ID(1, 2)
+#endif
 #endif
 
 /**
@@ -208,6 +213,10 @@ struct CRCDriver {
    *            it's data count register is only 16 bits wide.
    */
   size_t rem_data_size;
+  /**
+   * @brief   Next chunk of data.
+   */
+  const uint8_t             *next_buf;
   /**
    * @brief CRC DMA stream
    */
