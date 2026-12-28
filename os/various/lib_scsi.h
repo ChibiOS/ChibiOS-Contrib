@@ -229,7 +229,7 @@ typedef struct {
    */
   BaseBlockDevice               *blkdev;
   /**
-   * @brief   Pointer to data buffer for single block.
+   * @brief   Pointer to the data buffer, see @p blkbufsize.
    */
   uint8_t                       *blkbuf;
   /**
@@ -240,6 +240,10 @@ typedef struct {
    * @brief   Pointer to SCSI unit serial number inquiry response object.
    */
   const scsi_unit_serial_number_inquiry_response_t *unit_serial_number_inquiry_response;
+  /**
+   * @brief   Size of the data buffer in bytes, zero means one block.
+   */
+  size_t                        blkbufsize;
 } SCSITargetConfig;
 
 /**
