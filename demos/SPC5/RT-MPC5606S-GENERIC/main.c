@@ -152,7 +152,8 @@ int main(void) {
    * Interrupts test and test suites execution.
    */
   demo_state = DEMO_TESTING;
-  failed  = irq_test();
+  failed  = demo_sysclk != SPC5_FMPLL0_CLK;
+  failed |= irq_test();
   failed |= test_execute_putchar(log_putchar, &rt_test_suite);
   failed |= test_execute_putchar(log_putchar, &oslib_test_suite);
   demo_state = failed ? DEMO_FAILED : DEMO_PASSED;

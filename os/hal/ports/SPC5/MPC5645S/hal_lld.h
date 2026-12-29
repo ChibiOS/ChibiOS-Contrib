@@ -118,6 +118,7 @@
 #define SPC5_FMPLL_ODF_DIV8         (2U << 24)
 #define SPC5_FMPLL_ODF_DIV16        (3U << 24)
 #define SPC5_FMPLL_NDIV(n)          ((n) << 16)
+#define SPC5_FMPLL_EN_PLL_SW        (1U << 8)
 #define SPC5_FMPLL_S_LOCK           (1U << 3)
 #define SPC5_FMPLL_PLL_FAIL_MASK    (1U << 2)
 /** @} */
@@ -242,6 +243,8 @@
 
 /**
  * @brief   Disables the clocks initialization in the HAL.
+ * @note    The application must then also enable the PIT clock in ME_RUN_PC2,
+ *          it is used for the system tick.
  */
 #if !defined(SPC5_NO_INIT) || defined(__DOXYGEN__)
 #define SPC5_NO_INIT                        FALSE
@@ -673,7 +676,7 @@
 
 /**
  * @brief   Clock initialization failure hook.
- * @note    The default is to stop the system and let the RTC restart it.
+ * @note    The default is to halt the system.
  * @note    The hook code must not return.
  */
 #if !defined(SPC5_CLOCK_FAILURE_HOOK) || defined(__DOXYGEN__)

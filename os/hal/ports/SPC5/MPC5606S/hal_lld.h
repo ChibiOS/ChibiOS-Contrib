@@ -113,6 +113,7 @@
 #define SPC5_FMPLL_ODF_DIV8         (2U << 24)
 #define SPC5_FMPLL_ODF_DIV16        (3U << 24)
 #define SPC5_FMPLL_NDIV(n)          ((n) << 16)
+#define SPC5_FMPLL_EN_PLL_SW        (1U << 8)
 #define SPC5_FMPLL_S_LOCK           (1U << 3)
 #define SPC5_FMPLL_PLL_FAIL_MASK    (1U << 2)
 /** @} */
@@ -246,6 +247,8 @@
 
 /**
  * @brief   Disables the clocks initialization in the HAL.
+ * @note    The application must then also enable the PIT clock in ME_RUN_PC2,
+ *          it is used for the system tick.
  */
 #if !defined(SPC5_NO_INIT) || defined(__DOXYGEN__)
 #define SPC5_NO_INIT                        FALSE
@@ -677,7 +680,7 @@
 
 /**
  * @brief   Clock initialization failure hook.
- * @note    The default is to stop the system and let the RTC restart it.
+ * @note    The default is to halt the system.
  * @note    The hook code must not return.
  */
 #if !defined(SPC5_CLOCK_FAILURE_HOOK) || defined(__DOXYGEN__)
@@ -756,6 +759,24 @@
 #if ((SPC5_FMPLL0_CLK < SPC5_FMPLL_CLK_MIN) ||                              \
      (SPC5_FMPLL0_CLK > SPC5_FMPLL_CLK_MAX)) && !SPC5_ALLOW_OVERCLOCK
 #error "SPC5_FMPLL0_CLK outside acceptable range (SPC5_FMPLL_CLK_MIN...SPC5_FMPLL_CLK_MAX)"
+#endif
+
+/* Check on the modes, the device does not report a PLL enabled without its
+   oscillator and the mode transition never completes (erratum e3202).*/
+#define SPC5_ME_MC_IS_INVALID(n)                                            \
+  ((((n) & (SPC5_ME_MC_PLL0ON | SPC5_ME_MC_PLL1ON)) != 0U) &&               \
+   (((n) & SPC5_ME_MC_XOSC0ON) == 0U))
+
+#if SPC5_ME_MC_IS_INVALID(SPC5_ME_TEST_MC_BITS) ||                          \
+    SPC5_ME_MC_IS_INVALID(SPC5_ME_SAFE_MC_BITS) ||                          \
+    SPC5_ME_MC_IS_INVALID(SPC5_ME_DRUN_MC_BITS) ||                          \
+    SPC5_ME_MC_IS_INVALID(SPC5_ME_RUN0_MC_BITS) ||                          \
+    SPC5_ME_MC_IS_INVALID(SPC5_ME_RUN1_MC_BITS) ||                          \
+    SPC5_ME_MC_IS_INVALID(SPC5_ME_RUN2_MC_BITS) ||                          \
+    SPC5_ME_MC_IS_INVALID(SPC5_ME_RUN3_MC_BITS) ||                          \
+    SPC5_ME_MC_IS_INVALID(SPC5_ME_HALT_MC_BITS) ||                          \
+    SPC5_ME_MC_IS_INVALID(SPC5_ME_STOP_MC_BITS)
+#error "the FMPLLs require the FXOSC in all the modes"
 #endif
 
 /* Check on SPC5_FMPLL1_IDF_VALUE.*/

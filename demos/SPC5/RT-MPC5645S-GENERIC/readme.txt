@@ -12,9 +12,9 @@ SPC5_XOSC_CLK in board.h and the SPC5_FMPLLx settings in mcuconf.h.
 
 ** The Demo **
 
-The demo tests the interrupts then executes the ChibiOS/RT and ChibiOS/LIB
-test suites, this takes about one minute. The results are left in the
-following variables:
+The demo tests the system clock setting and the interrupts then executes the
+ChibiOS/RT and ChibiOS/LIB test suites, this takes about one minute. The
+results are left in the following variables:
 
 - demo_state,   1=started, 2=testing, 3=passed, 4=failed.
 - demo_irqs,    served software interrupts, 100 is expected.
@@ -62,7 +62,12 @@ address zero and replaces the existing boot sector.
      p demo_seconds
      printf "%s", demo_log
 
-If demo_state is zero then the start failed, look at the PC:
+   Then resume for some seconds and verify that demo_seconds increases. The RAM
+   keeps its content across a reset, if it does not increase then the values
+   could be those of a previous run.
+
+If demo_state is zero, or if demo_seconds does not increase, then the start
+failed, look at the PC:
 
 - halSPCSetRunMode(), it could be inlined in spc_clock_init(), the crystal or
   a PLL is not starting. ME_GS (0xC3FDC000) shows the stable clock sources,

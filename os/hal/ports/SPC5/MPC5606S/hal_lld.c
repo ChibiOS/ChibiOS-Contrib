@@ -152,10 +152,11 @@ void spc_clock_init(void) {
   CGM.SC_DC[2] = SPC5_CGM_SC_DC2;
 
   /* Initialization of the FMPLLs settings, frequency modulation is not
-     used.*/
+     used. The system clock is progressively switched to FMPLL0.*/
   CGM.FMPLL[0].CR = SPC5_FMPLL_IDF(SPC5_FMPLL0_IDF_VALUE) |
                     SPC5_FMPLL0_ODF |
                     SPC5_FMPLL_NDIV(SPC5_FMPLL0_NDIV_VALUE) |
+                    SPC5_FMPLL_EN_PLL_SW |
                     SPC5_FMPLL_PLL_FAIL_MASK;
   CGM.FMPLL[0].MR = 0;
   CGM.FMPLL[1].CR = SPC5_FMPLL_IDF(SPC5_FMPLL1_IDF_VALUE) |
