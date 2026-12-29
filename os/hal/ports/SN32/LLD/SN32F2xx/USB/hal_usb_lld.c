@@ -741,9 +741,11 @@ void usb_lld_start_in(USBDriver *usbp, usbep_t ep)
         n = (size_t)usbp->epc[ep]->in_maxsize;
 
     isp->txlast = n;
-    osalSysLockFromISR();
+    /* I-class: the caller may be a thread inside a critical section, so the
+     * FromISR pair must not unconditionally re-enable interrupts here. */
+    syssts_t sts = osalSysGetStatusAndLockX();
     sn32_usb_write_fifo(ep, isp->txbuf, n, false);
-    osalSysUnlockFromISR();
+    osalSysRestoreStatusX(sts);
 
     EPCTL_SET_STAT_ACK(ep, n);
 
