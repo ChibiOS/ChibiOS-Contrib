@@ -46,7 +46,7 @@ SPIDriver SPID6;
  *
  * @notapi
  */
-void spi_lld_init(void) {
+void sercom_spi_lld_init(void) {
 #if SAM_SPI_USE_SERCOM0 == TRUE
   /* Driver initialization.*/
   spiObjectInit(&SPID1);

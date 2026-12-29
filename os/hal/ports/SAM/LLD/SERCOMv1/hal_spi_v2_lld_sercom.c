@@ -30,7 +30,7 @@
 /*===========================================================================*/
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
-#define SERCOM_SPIM_CTRLA_FORBIDDEN (SERCOM_SPIM_CTRLA_SWRST_Msk | \ 
+#define SERCOM_SPIM_CTRLA_FORBIDDEN (SERCOM_SPIM_CTRLA_SWRST_Msk | \
                                       SERCOM_SPIM_CTRLA_MODE_Msk | \
                                       SERCOM_SPIM_CTRLA_DIPO_Msk | \
                                       SERCOM_SPIM_CTRLA_DOPO_Msk)

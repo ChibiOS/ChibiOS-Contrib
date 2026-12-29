@@ -160,11 +160,8 @@ void dmacChnlFree(uint8_t id) {
   dmacChnlFreeI(id);
   osalSysUnlock();
 }
-#ifdef SAMD21_CONF
+
 OSAL_IRQ_HANDLER(DMAC_HANDLER)
-#elif SAME54_CONF
-OSAL_IRQ_HANDLER(DMAC_4_31_HANDLER)
-#endif
 {
   OSAL_IRQ_PROLOGUE();
   uint8_t channel = 0U;

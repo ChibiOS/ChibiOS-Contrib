@@ -41,6 +41,11 @@
  */
 #define PLATFORM_NAME "SAMD21"
 
+/* Selects the SAMD21 variant of the shared drivers.*/
+#if !defined(SAMD21_MCUCONF)
+#define SAMD21_MCUCONF
+#endif
+
 #define SAM_MAX_FREQ_SYSCLK 48000000UL
 
 #define SAM_MAX_FREQ_GCLK 48000000UL

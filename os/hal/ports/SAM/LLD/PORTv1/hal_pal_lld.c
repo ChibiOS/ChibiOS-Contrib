@@ -143,13 +143,13 @@ void _pal_lld_init(void) {
 #if defined(SAMD21_MCUCONF)
   PM_REGS->PM_APBAMASK |= PM_APBAMASK_EIC_Msk;  // Enable Sync Clock for EIC
   /* Map EIC to Generator 0 */
-  sam_gclk_mux(0, GCLK_PCHCTRL_ID_EIC_Val, 1);
+  sam_gclk_mux(0, GCLK_CLKCTRL_ID_EIC_Val, 1);
   /* Reset the EIC */
   EIC_REGS->EIC_CTRL |= EIC_CTRL_SWRST_Msk;
   while ((EIC_REGS->EIC_STATUS & EIC_STATUS_SYNCBUSY_Msk) ==
-         EIC_STATUS_SYNCBUSY_Msk)
-    unsigned i;
-  for (i = 0; i < 16; i++) {
+         EIC_STATUS_SYNCBUSY_Msk) {}
+
+  for (unsigned i = 0; i < 16; i++) {
     _pal_init_event(i);
   }
   nvicEnableVector(EIC_IRQn, SAM_EIC_IRQ_PRIORITY);

@@ -25,7 +25,7 @@
 #ifndef HAL_SPI_V2_LLD_QSPI_H
 #define HAL_SPI_V2_LLD_QSPI_H
 
-#if HAL_USE_SPI || defined(__DOXYGEN__)
+#if (HAL_USE_SPI && (SAM_SPI_USE_QSPI1 == TRUE)) || defined(__DOXYGEN__)
 
 /*===========================================================================*/
 /* Driver constants.                                                         */
@@ -62,15 +62,6 @@
  */
 
 /**
- * @brief   QSPI1 SPI Mode driver enable switch.
- * @details If set to @p TRUE the support for SPI1 is included.
- * @note    The default is @p FALSE.
- */
-#if !defined(SAM_SPI_USE_QSPI1) || defined(__DOXYGEN__)
-#define SAM_SPI_USE_QSPI1 FALSE
-#endif
-
-/**
  * @brief SPI Driver requires DMAC to be enabled
  *
  */
@@ -84,10 +75,8 @@
 /* Derived constants and error checks.                                       */
 /*===========================================================================*/
 
-#if SAM_SPI_USE_QSPI1 == TRUE
 #if SAM_WSPI_USE_QSPI1 == TRUE
 #error "QSPI1: Can only configured as one function only"
-#endif
 #endif
 
 /*===========================================================================*/
@@ -115,14 +104,12 @@ typedef struct {
 /**
 * @brief   SPI9 driver identifier.
 */
-#if (SAM_SPI_USE_QSPI1 == TRUE) || defined(__DOXYGEN__)
 extern SPIDriver SPID9;
-#endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-void qspi_spi_lld_init();
+void qspi_spi_lld_init(void);
 msg_t qspi_spi_lld_start(SPIDriver* spip);
 void qspi_spi_lld_stop(SPIDriver* spip);
 #if (SPI_SELECT_MODE == SPI_SELECT_MODE_LLD) || defined(__DOXYGEN__)

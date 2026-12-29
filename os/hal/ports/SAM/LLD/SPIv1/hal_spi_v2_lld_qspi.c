@@ -1,13 +1,10 @@
 #include "hal.h"
-#if HAL_USE_SPI || defined(__DOXYGEN__)
-
+#if (HAL_USE_SPI && (SAM_SPI_USE_QSPI1 == TRUE)) || defined(__DOXYGEN__)
 
 /**
  * @brief   SPI9 driver identifier.
  */
-#if (SAM_SPI_USE_QSPI1 == TRUE) || defined(__DOXYGEN__)
 SPIDriver SPID9;
-#endif
 
 // Use SPI Mode
 // DATALEN = 8
@@ -99,19 +96,18 @@ static msg_t qspi_spi_lld_get_dma(SPIDriver* spip, uint8_t rxstream,
     return HAL_RET_NO_RESOURCE;
   }
   spip->dmaTxId = (uint8_t)dmacId;
+  spip->txsource = 0xFFFFFFFFU;
 
   return HAL_RET_SUCCESS;
 }
 
 void qspi_spi_lld_init(void)
 {
-#if SAM_SPI_USE_QSPI1 == TRUE
   /* Driver initialization.*/
   spiObjectInit(&SPID9);
   SPID9.qspi = QSPI_REGS;
   SPID9.clock = SAM_CPU_FREQ;
   SPID9.is_qspi = true;
-#endif
 }
 
 msg_t qspi_spi_lld_start(SPIDriver* spip)
@@ -120,11 +116,7 @@ msg_t qspi_spi_lld_start(SPIDriver* spip)
   uint32_t ctrlb = 0;
   uint32_t baud_val = 0;
   if (spip->state == SPI_STOP) {
-    if(false) {
-
-    }
-    #if SAM_SPI_USE_QSPI1 == TRUE
-    else if(&SPID9 == spip) {
+    if (&SPID9 == spip) {
       MCLK_REGS->MCLK_AHBMASK |= (MCLK_AHBMASK_QSPI_Msk);
       MCLK_REGS->MCLK_APBCMASK |= MCLK_APBCMASK_QSPI_Msk;
       msg_t msg = qspi_spi_lld_get_dma(spip, SAM_QSPI1_DMARX_CHANNEL,
@@ -138,12 +130,10 @@ msg_t qspi_spi_lld_start(SPIDriver* spip)
       dmacChnlSetTrigAct(spip->dmaRxId, BURST);
       nvicEnableVector(QSPI_IRQn, SAM_QSPI_IRQ_PRIORITY);
     }
-    
   }
   else {
     qspi_spi_lld_disable(spip);
   }
-  #endif
   if (spip->config->slave) {
     osalDbgAssert(false, "Slave config is not supported on QSPI SPI mode");
   }
@@ -163,31 +153,25 @@ msg_t qspi_spi_lld_start(SPIDriver* spip)
 }
 void qspi_spi_lld_stop(SPIDriver* spip)
 {
-  qspi_registers_t *qspi = spip->qspi;
   if (spip->state == SPI_READY) {
     qspi_spi_lld_disable(spip);
     dmacChnlFreeI(spip->dmaRxId);
     dmacChnlFreeI(spip->dmaTxId);
     nvicDisableVector(QSPI_IRQn);
-    if(false) {
-
-    }
-    #if SAM_SPI_USE_QSPI1 == TRUE
-    else if(&SPID9 == spip) {
+    if (&SPID9 == spip) {
       MCLK_REGS->MCLK_AHBMASK &= ~MCLK_AHBMASK_QSPI_Msk;
       MCLK_REGS->MCLK_APBCMASK &= ~MCLK_APBCMASK_QSPI_Msk;
     }
   }
-  #endif
 }
 #if (SPI_SELECT_MODE == SPI_SELECT_MODE_LLD) || defined(__DOXYGEN__)
 void qspi_spi_lld_select(SPIDriver* spip)
 {
-  qspi_registers_t *qspi = spip->qspi;
+  (void)spip;
 }
 void qspi_spi_lld_unselect(SPIDriver* spip)
 {
-  qspi_registers_t *qspi = spip->qspi;
+  (void)spip;
 }
 #endif
 
@@ -198,7 +182,7 @@ msg_t qspi_spi_lld_ignore(SPIDriver* spip, size_t n)
                     DMAC_BTCTRL_BEATSIZE_BYTE | DMAC_BTCTRL_VALID_Msk);
   dmacChnlSetBtCtrl(spip->dmaRxId,
                     DMAC_BTCTRL_BEATSIZE_BYTE | DMAC_BTCTRL_VALID_Msk);
-  dmacChnlSetDir(spip->dmaTxId, (uint32_t)&qspi->QSPI_RXDATA,
+  dmacChnlSetDir(spip->dmaTxId, (uint32_t)&qspi->QSPI_TXDATA,
                  (uint32_t)&spip->txsource, n);
   dmacChnlSetDir(spip->dmaRxId, (uint32_t)&spip->rxsink,
                  (uint32_t)&qspi->QSPI_RXDATA, n);
@@ -272,7 +256,7 @@ msg_t qspi_spi_lld_stop_transfer(SPIDriver* spip, size_t* sizep)
   qspi_registers_t *qspi = spip->qspi;
   dmacChnlDisable(spip->dmaTxId);
   
-  while (!(qspi->QSPI_INTFLAG & QSPI_INTFLAG_TXC_Msk))
+  while (!(qspi->QSPI_INTFLAG & QSPI_INTFLAG_TXC_Msk)) {}
   /* Size of unprocessed data.*/
   if (sizep != NULL) {
     *sizep = dmacChnlGetTransferred(spip->dmaRxId);
@@ -292,14 +276,13 @@ uint16_t qspi_spi_lld_polled_exchange(SPIDriver* spip, uint16_t frame)
   return frame;
 }
 
-#if SAM_SPI_USE_QSPI1 == TRUE
 OSAL_IRQ_HANDLER(SAM_QSPI_HANDLER)
 {
-  OSAL_IRQ_EPILOGUE();
-  qspi_spi_lld_serve_interrupt(&SPID9);
   OSAL_IRQ_PROLOGUE();
+  qspi_spi_lld_serve_interrupt(&SPID9);
+  OSAL_IRQ_EPILOGUE();
 }
-#endif
+
 #endif /* HAL_USE_SPI */
 
 /** @} */

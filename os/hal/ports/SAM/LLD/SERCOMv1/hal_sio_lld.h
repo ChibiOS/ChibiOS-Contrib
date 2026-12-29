@@ -92,6 +92,22 @@
 #if !defined(SAM_SIO_USE_SERCOM5) || defined(__DOXYGEN__)
 #define SAM_SIO_USE_SERCOM5 FALSE
 #endif
+
+/**
+ * @brief   SIO7 driver enable switch.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(SAM_SIO_USE_SERCOM6) || defined(__DOXYGEN__)
+#define SAM_SIO_USE_SERCOM6 FALSE
+#endif
+
+/**
+ * @brief   SIO8 driver enable switch.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(SAM_SIO_USE_SERCOM7) || defined(__DOXYGEN__)
+#define SAM_SIO_USE_SERCOM7 FALSE
+#endif
 /** @} */
 
 /*===========================================================================*/

@@ -105,6 +105,30 @@
 #endif
 
 /**
+ * @brief   SPI7 driver enable switch.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(SAM_SPI_USE_SERCOM6) || defined(__DOXYGEN__)
+#define SAM_SPI_USE_SERCOM6 FALSE
+#endif
+
+/**
+ * @brief   SPI8 driver enable switch.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(SAM_SPI_USE_SERCOM7) || defined(__DOXYGEN__)
+#define SAM_SPI_USE_SERCOM7 FALSE
+#endif
+
+/**
+ * @brief   QSPI1 SPI mode driver enable switch.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(SAM_SPI_USE_QSPI1) || defined(__DOXYGEN__)
+#define SAM_SPI_USE_QSPI1 FALSE
+#endif
+
+/**
  * @brief SPI Driver requires DMAC to be enabled
  *
  */
@@ -177,10 +201,18 @@
 /**
  * @brief   Low level fields of the SPI driver structure.
  */
+#if SAM_SPI_USE_QSPI1 == TRUE
+#define SAM_SPI_QSPI_REGS qspi_registers_t* qspi;
+#define SAM_SPI_QSPI_CONFIG qspi_spi_config_t qspi_cfg;
+#else
+#define SAM_SPI_QSPI_REGS
+#define SAM_SPI_QSPI_CONFIG
+#endif
+
 #define spi_lld_driver_fields     \
   union {                         \
     sercom_spim_registers_t* spi; \
-    qspi_registers_t *qspi;       \
+    SAM_SPI_QSPI_REGS             \
   };                              \
   uint32_t clock;                 \
   uint8_t dmaTxId;                \
@@ -195,7 +227,7 @@
 #define spi_lld_config_fields \
   union { \
     sercom_spi_config_t sercom_cfg; \
-    qspi_spi_config_t qspi_cfg; \
+    SAM_SPI_QSPI_CONFIG \
   };
 
 /*===========================================================================*/

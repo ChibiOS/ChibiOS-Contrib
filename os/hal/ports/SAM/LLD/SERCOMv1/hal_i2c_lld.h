@@ -94,6 +94,22 @@
 #endif
 
 /**
+ * @brief   I2C7 driver enable switch.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(SAM_I2C_USE_SERCOM6) || defined(__DOXYGEN__)
+#define SAM_I2C_USE_SERCOM6 FALSE
+#endif
+
+/**
+ * @brief   I2C8 driver enable switch.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(SAM_I2C_USE_SERCOM7) || defined(__DOXYGEN__)
+#define SAM_I2C_USE_SERCOM7 FALSE
+#endif
+
+/**
  * @brief   I2C timeout on busy condition in milliseconds.
  */
 #if !defined(SAM_I2C_BUSY_TIMEOUT) || defined(__DOXYGEN__)

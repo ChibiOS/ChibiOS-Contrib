@@ -31,6 +31,14 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
+/* Calls the SERCOM or QSPI variant of a function.*/
+#if SAM_SPI_USE_QSPI1 == TRUE
+#define SPI_LLD_CALL(fn, args) \
+  (spip->is_qspi ? qspi_spi_lld_##fn args : sercom_spi_lld_##fn args)
+#else
+#define SPI_LLD_CALL(fn, args) sercom_spi_lld_##fn args
+#endif
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -55,7 +63,9 @@
 void spi_lld_init(void)
 {
   sercom_spi_lld_init();
+#if SAM_SPI_USE_QSPI1 == TRUE
   qspi_spi_lld_init();
+#endif
 }
 
 /**
@@ -67,12 +77,7 @@ void spi_lld_init(void)
  * @notapi
  */
 msg_t spi_lld_start(SPIDriver* spip) {
-  if(!spip->is_qspi) {
-    return sercom_spi_lld_start(spip);
-  }
-  else {
-    return qspi_spi_lld_start(spip);
-  }
+  return SPI_LLD_CALL(start, (spip));
 }
 
 /**
@@ -83,12 +88,7 @@ msg_t spi_lld_start(SPIDriver* spip) {
  * @notapi
  */
 void spi_lld_stop(SPIDriver* spip) {
-  if (spip->is_qspi) {
-    return sercom_spi_lld_stop(spip);
-  }
-  else {
-    return qspi_spi_lld_stop(spip);
-  }
+  SPI_LLD_CALL(stop, (spip));
 }
 
 #if (SPI_SELECT_MODE == SPI_SELECT_MODE_LLD) || defined(__DOXYGEN__)
@@ -100,12 +100,7 @@ void spi_lld_stop(SPIDriver* spip) {
  * @notapi
  */
 void spi_lld_select(SPIDriver* spip) {
-  if(!spip->is_qspi) {
-    sercom_spi_lld_select(spip);
-  }
-  else {
-    qspi_spi_lld_select(spip);
-  }
+  SPI_LLD_CALL(select, (spip));
 }
 
 /**
@@ -117,12 +112,7 @@ void spi_lld_select(SPIDriver* spip) {
  * @notapi
  */
 void spi_lld_unselect(SPIDriver* spip) {
-  if(!spip->is_qspi) {
-    sercom_spi_lld_select(spip);
-  }
-  else {
-    qspi_spi_lld_select(spip);
-  }
+  SPI_LLD_CALL(unselect, (spip));
 }
 #endif
 
@@ -140,12 +130,7 @@ void spi_lld_unselect(SPIDriver* spip) {
  * @notapi
  */
 msg_t spi_lld_ignore(SPIDriver* spip, size_t n) {
-  if(!spip->is_qspi) {
-    return sercom_spi_lld_ignore(spip, n);
-  }
-  else {
-    return qspi_spi_lld_ignore(spip, n);
-  }
+  return SPI_LLD_CALL(ignore, (spip, n));
 }
 
 /**
@@ -167,12 +152,7 @@ msg_t spi_lld_ignore(SPIDriver* spip, size_t n) {
 msg_t spi_lld_exchange(SPIDriver* spip, size_t n, const void* txbuf,
                        void* rxbuf) 
 {
-  if(!spip->is_qspi) {
-    return sercom_spi_lld_exchange(spip, n, txbuf, rxbuf);
-  }
-  else {
-    return qspi_spi_lld_exchange(spip, n, txbuf, rxbuf);
-  }
+  return SPI_LLD_CALL(exchange, (spip, n, txbuf, rxbuf));
 }
 
 /**
@@ -190,12 +170,7 @@ msg_t spi_lld_exchange(SPIDriver* spip, size_t n, const void* txbuf,
  * @notapi
  */
 msg_t spi_lld_send(SPIDriver* spip, size_t n, const void* txbuf) {
-  if(!spip->is_qspi) {
-    return sercom_spi_lld_send(spip, n, txbuf);
-  }
-  else {
-    return qspi_spi_lld_send(spip, n, txbuf);
-  }
+  return SPI_LLD_CALL(send, (spip, n, txbuf));
 }
 
 /**
@@ -213,12 +188,7 @@ msg_t spi_lld_send(SPIDriver* spip, size_t n, const void* txbuf) {
  * @notapi
  */
 msg_t spi_lld_receive(SPIDriver* spip, size_t n, void* rxbuf) {
-  if(!spip->is_qspi) {
-    return sercom_spi_lld_receive(spip, n, rxbuf);
-  }
-  else {
-    return qspi_spi_lld_receive(spip, n, rxbuf);
-  }
+  return SPI_LLD_CALL(receive, (spip, n, rxbuf));
 }
 
 /**
@@ -232,12 +202,7 @@ msg_t spi_lld_receive(SPIDriver* spip, size_t n, void* rxbuf) {
  * @notapi
  */
 msg_t spi_lld_stop_transfer(SPIDriver* spip, size_t* sizep) {
-  if(!spip->is_qspi) {
-    return sercom_spi_lld_stop_transfer(spip, sizep);
-  }
-  else {
-    return qspi_spi_lld_stop_transfer(spip, sizep);
-  }
+  return SPI_LLD_CALL(stop_transfer, (spip, sizep));
 }
 
 /**
@@ -253,12 +218,7 @@ msg_t spi_lld_stop_transfer(SPIDriver* spip, size_t* sizep) {
  * @return              The received data frame from the SPI bus.
  */
 uint16_t spi_lld_polled_exchange(SPIDriver* spip, uint16_t frame) {
-  if(!spip->is_qspi) {
-    return sercom_spi_lld_polled_exchange(spip, frame);
-  }
-  else {
-    return qspi_spi_lld_polled_exchange(spip, frame);
-  }
+  return SPI_LLD_CALL(polled_exchange, (spip, frame));
 }
 
 #endif /* HAL_USE_SPI */

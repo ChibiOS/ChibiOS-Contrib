@@ -604,7 +604,7 @@ void sio_lld_stop(SIODriver *siop)
 #if SAM_SIO_USE_SERCOM6 == TRUE
     if (&SIOD7 == siop)
     {
-      usart_reset(&SIOD6);
+      usart_reset(&SIOD7);
       sam_gclk_mux(SAM_SERCOM6_GCLK_SRC_ID, GCLK_PCHCTRL_ID_SERCOM6_CORE_Val, 0);
       nvicDisableVector(SERCOM6_0_IRQn);
       nvicDisableVector(SERCOM6_1_IRQn);

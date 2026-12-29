@@ -62,7 +62,7 @@ void i2cInitTest()
   uint8_t rx_buf[2] = {0x0, 0x0};
   static i2cflags_t errors = 0;
   static const uint8_t dummy_tx_buf[] = {0x0};
-  static const I2CConfig i2ccfg = {I2C_DEFAULT_BITRATE, SERCOM_I2C_CTRLA_DEFAULT};
+  static const I2CConfig i2ccfg = {100000, SERCOM_I2C_CTRLA_DEFAULT};
   msg_t msg = 0xff;
   msg = i2cStart(&I2CD8, &i2ccfg);
   while (msg != MSG_OK) {
@@ -99,7 +99,7 @@ void xspiFlashInitTest()
   static SPIConfig spi_cfg;
   static SNORDriver snor_driver;
   static snor_nocache_buffer_t spi_buf;
-  const static qspi_spi_config_t qspi_spi_cfg = {
+  static const qspi_spi_config_t qspi_spi_cfg = {
       0,         // ctrlb
       20000000,  // Set frequency to 20Mhz
       0,         // DLYBS to 0, CS valid transition is 1/2 of SCK period
