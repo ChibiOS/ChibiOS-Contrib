@@ -33,6 +33,8 @@
 #include "hal.h"
 #include "hal_kbcu_lld.h"
 
+#include "hal_kbcu_lld.h"
+
 #if HAL_USE_KBCU || defined(__DOXYGEN__)
 
 /* The KBCU driver allocates a DMA1 channel for the RGB (LED) burst, so the

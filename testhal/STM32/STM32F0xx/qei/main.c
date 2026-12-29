@@ -34,9 +34,9 @@ int main(void) {
   chSysInit();
 
   static QEIConfig qeicfg = {
-    QEI_MODE_QUADRATURE,
-    QEI_BOTH_EDGES,
-    QEI_DIRINV_FALSE,
+    .mode       = QEI_MODE_QUADRATURE,
+    .resolution = QEI_BOTH_EDGES,
+    .dirinv     = QEI_DIRINV_FALSE
   };
 
   qeiStart(&QEID3, &qeicfg);

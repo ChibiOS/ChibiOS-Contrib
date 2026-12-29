@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2021 Westberry Technology (ChangZhou) Corp., Ltd
+    Copyright (C) 2021..2022 Westberry Technology (ChangZhou) Corp., Ltd
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -15,8 +15,8 @@
 */
 
 /**
- * @file    WB32F3G71xx/hal_lld.c
- * @brief   WB32F3G71xx HAL subsystem low level driver source.
+ * @file    common/hal_lld.c
+ * @brief   WB32 HAL subsystem low level driver source.
  *
  * @addtogroup HAL
  * @{
@@ -139,7 +139,7 @@ void SystemCoreClockUpdate(void) {
   SystemCoreClock = mainclk / ahbprediv;
 }
 
-#if defined(WB32F3G71xx)
+#if defined(WB32F3G71xx) || defined(WB32FQ95xx)
 
 /**
  * @brief  Configures the main clock frequency, AHBCLK, APB1CLK and APB2CLK prescalers.

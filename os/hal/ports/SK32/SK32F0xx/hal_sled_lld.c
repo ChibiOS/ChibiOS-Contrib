@@ -57,6 +57,8 @@
 #include "hal.h"
 #include "hal_sled_lld.h"
 
+#include "hal_sled_lld.h"
+
 #if HAL_USE_SLED || defined(__DOXYGEN__)
 
 /* The SLED driver allocates two DMA1 channels, so the DMA helper code of

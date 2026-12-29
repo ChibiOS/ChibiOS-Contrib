@@ -58,17 +58,17 @@ static void adccallback(ADCDriver *adcp) {
  * Channels:    IN0, IN8.
  */
 static const ADCConversionGroup adcgrpcfg1 = {
-  TRUE,
-  ADC_GRP1_NUM_CHANNELS,
-  adccallback,
-  NULL,
-  ADC_CFGR_CONT,            /* CFGR    */
-  ADC_TR(0, 4095),          /* TR1     */
-  {                         /* SMPR[2] */
+  .circular     = TRUE,
+  .num_channels = ADC_GRP1_NUM_CHANNELS,
+  .end_cb       = adccallback,
+  .error_cb     = NULL,
+  .cfgr         = ADC_CFGR_CONT,
+  .tr1          = ADC_TR(0, 4095),
+  .smpr         = {
     ADC_SMPR1_SMP_AN1(ADC_SMPR_SMP_181P5),
     0
   },
-  {                         /* SQR[4]  */
+  .sqr          = {
     ADC_SQR1_SQ1_N(ADC_CHANNEL_IN1),
     0,
     0,

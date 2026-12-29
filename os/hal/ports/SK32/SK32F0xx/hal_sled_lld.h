@@ -62,6 +62,10 @@
 #ifndef HAL_SLED_LLD_H
 #define HAL_SLED_LLD_H
 
+#if !defined(HAL_USE_SLED) || defined(__DOXYGEN__)
+#define HAL_USE_SLED                        FALSE
+#endif
+
 #if (HAL_USE_SLED == TRUE) || defined(__DOXYGEN__)
 
 #include "sk32_dma.h"
@@ -107,7 +111,7 @@
  * @retval false        invalid group.
  * @retval true         correct group.
  */
-#define SK32_SLED_IS_VALID_GROUP(group) (((group) >= 0) && ((group) <= 1))
+#define SK32_SLED_IS_VALID_GROUP(group) ((group) <= 1)
 
 /*===========================================================================*/
 /* Driver pre-compile time settings.                                         */

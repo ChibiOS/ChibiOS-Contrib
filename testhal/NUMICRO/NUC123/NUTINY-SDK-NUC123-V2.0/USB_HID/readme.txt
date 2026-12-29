@@ -19,8 +19,8 @@ supplied client application should communicate with the board.
 
 ** Build Procedure **
 
-The demo has been tested using gcc version 9.3.1 (GNU Arm Embedded Toolchain 9-2020-q2-update).
-Just modify the TRGT line in the makefile in order to use different GCC ports.
+Run make with an arm-none-eabi GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.
 
 Two versions of the client code are provided. The Linux version uses the kernel's native hidraw API.
 The Darwin version uses the hidapi from libusb (https://github.com/libusb/hidapi)

@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2022 Westberry Technology (ChangZhou) Corp., Ltd
+    Copyright (C) 2021..2022 Westberry Technology (ChangZhou) Corp., Ltd
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -15,8 +15,8 @@
 */
 
 /**
- * @file    WB32FQ95xx/hal_lld.h
- * @brief   WB32FQ95xx HAL subsystem low level driver header.
+ * @file    common/hal_lld.h
+ * @brief   WB32 HAL subsystem low level driver header.
  * @pre     This module requires the following macros to be defined in the
  *          @p board.h file:
  *          - WB32_LSECLK.
@@ -45,13 +45,10 @@
  * @name    Platform identification
  * @{
  */
+#if defined(WB32F3G71xx) || defined(__DOXYGEN__)
+#define PLATFORM_NAME                          "WB32F3G71xx"
+#else
 #define PLATFORM_NAME                          "WB32FQ95xx"
-
-/**
- * @brief   Sub-family identifier.
- */
-#if !defined(WB32FQ95xx) || defined(__DOXYGEN__)
-#define WB32FQ95xx                               TRUE
 #endif
 /** @} */
 
@@ -255,6 +252,13 @@
 #endif
 
 /**
+ * @brief   RTC Low Power clock source.
+ */
+#if !defined(WB32_RTCLP_SEL) || defined(__DOXYGEN__)
+#define WB32_RTCLP_SEL                         WB32_RTCSEL_NOCLOCK
+#endif
+
+/**
  * @brief   Crystal PLL pre-divider.
  * @note    This setting has only effect if the PLL is selected as the
  *          system clock source.
@@ -305,7 +309,10 @@
 /*
  * Configuration-related checks.
  */
-#if !defined(WB32FQ95xx_MCUCONF)
+#if defined(WB32F3G71xx) && !defined(WB32F3G71xx_MCUCONF)
+#error "Using a wrong mcuconf.h file, WB32F3G71xx_MCUCONF not defined"
+#endif
+#if defined(WB32FQ95xx) && !defined(WB32FQ95xx_MCUCONF)
 #error "Using a wrong mcuconf.h file, WB32FQ95xx_MCUCONF not defined"
 #endif
 
@@ -510,6 +517,8 @@
  */
 #if (WB32_RTCSEL == WB32_RTCSEL_LSE) || defined(__DOXYGEN__)
 #define WB32_RTCCLK                            WB32_LSECLK
+#elif WB32_RTCSEL == WB32_RTCSEL_LSI
+#define WB32_RTCCLK                            WB32_LSICLK
 #elif WB32_RTCSEL == WB32_RTCSEL_HSEDIV
 #define WB32_RTCCLK                            (WB32_HSECLK / 128)
 #elif WB32_RTCSEL == WB32_RTCSEL_NOCLOCK

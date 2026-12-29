@@ -382,6 +382,8 @@ void pwm_lld_disable_periodic_notification(PWMDriver *pwmp) {
  */
 void pwm_lld_enable_channel_notification(PWMDriver *pwmp,
                                          pwmchannel_t channel) {
+  (void)pwmp;
+  (void)channel;
 }
 
 /**
@@ -397,6 +399,8 @@ void pwm_lld_enable_channel_notification(PWMDriver *pwmp,
  */
 void pwm_lld_disable_channel_notification(PWMDriver *pwmp,
 					  pwmchannel_t channel) {
+  (void)pwmp;
+  (void)channel;
 }
 
 #endif /* HAL_USE_PWM */

@@ -12,7 +12,8 @@ The application demonstrates the use of the GD32VF103CBT6 USB driver.
 
 ** Build Procedure **
 
-The demo has been tested using the riscv-gnu-toolchain https://github.com/riscv/riscv-gnu-toolchain. 
+Run make with a riscv64-unknown-elf GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.
 Flash using a recent dfu-util version wich has the fixes for the DFU Bootloader of the GD32VF103 https://sourceforge.net/projects/dfu-util/.
 
 ```shell

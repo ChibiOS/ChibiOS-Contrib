@@ -134,25 +134,6 @@ static uint32_t mii_read(MACDriver *macp, uint32_t reg)
   return HWREG(EMAC0_BASE + EMAC_O_MIIDATA);
 }
 
-/**
- * @brief   Reads an extended PHY register.
- *
- * @param[in] macp      pointer to the @p MACDriver object
- * @param[in] reg       register number
- *
- * @return              The extended PHY register content.
- *
- * @notapi
- */
-static uint32_t mii_read_extended(MACDriver *macp, uint32_t reg)
-{
-  mii_write(macp, TIVA_REGCTL, 0x001F);
-  mii_write(macp, TIVA_ADDAR, reg);
-
-  mii_write(macp, TIVA_REGCTL, 0x401F);
-  return mii_read(macp, TIVA_ADDAR);
-}
-
 #if !defined(BOARD_PHY_ADDRESS)
 /**
  * @brief   PHY address detection.
@@ -287,7 +268,7 @@ void mac_lld_init(void)
   HWREG(SYSCTL_PCEPHY) |= 1;
   while (HWREG(SYSCTL_PREPHY) != 0x01)
     ;
-#if BOARD_PHY_RMII
+#if defined(BOARD_PHY_RMII)
   HWREG(EMAC0_BASE + EMAC_O_PC) = EMAC_PHY_CONFIG | (0x04 << 28);
 #else
   HWREG(EMAC0_BASE + EMAC_O_PC) = EMAC_PHY_CONFIG;
