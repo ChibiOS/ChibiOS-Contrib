@@ -234,7 +234,7 @@ void wdg_lld_reset(WDGDriver *wdgp)
 void wdgTivaSyncWrite(WDGDriver *wdgp)
 {
   if (&WDGD2 == wdgp) {
-    while (!(HWREG(wdgp->wdt + WDT_O_CTL) & CTL_WRC)) {
+    while (!(HWREG(wdgp->wdt + WDT_O_CTL) & WDT_CTL_WRC)) {
       ;
     }
   }

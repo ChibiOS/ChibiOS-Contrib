@@ -597,7 +597,8 @@ void handle_ep0(void)
                 g_musb_udc.out_ep[0].xfer_buf += read_count;
                 g_musb_udc.out_ep[0].actual_xfer_len += read_count;
 
-                if (read_count < g_musb_udc.out_ep[0].ep_mps) {
+                if ((read_count < g_musb_udc.out_ep[0].ep_mps) ||
+                    (g_musb_udc.out_ep[0].actual_xfer_len >= g_musb_udc.out_ep[0].xfer_len)) {
 
                     _usb_ep0out(&USBD1, 0);
                     
@@ -1053,7 +1054,10 @@ void usb_lld_init_endpoint(USBDriver *usbp, usbep_t ep)
  */
 void usb_lld_disable_endpoints(USBDriver *usbp)
 {
+    (void)usbp;
 
+    /* Release the FIFO space, except EP0.*/
+    g_musb_udc.fifo_size_offset = USB_CTRL_EP_MPS;
 }
 
 /**

@@ -78,6 +78,7 @@ OSAL_IRQ_HANDLER(Vector5C) {
 
   ADCDriver *adcp = &ADCD1;
   NRF_ADC_Type *adc = adcp->adc;
+  bool circular = adcp->grpp->circular;
   bool more = true;
 
   OSAL_IRQ_PROLOGUE();
@@ -94,14 +95,14 @@ OSAL_IRQ_HANDLER(Vector5C) {
 
     adcp->current_index = 0;
 
-    /* We are never finished in circular mode */
-    more = adcp->grpp->circular;
+    /* Finished unless in circular mode and not stopped by the callback.*/
+    more = circular && (adcp->grpp != NULL);
   }
 
   if (more) {
 
     /* Signal half completion in circular mode. */
-    if (adcp->grpp->circular &&
+    if (circular &&
         (adcp->current_index == (adcp->number_of_samples / 2))) {
 
       _adc_isr_half_code(adcp);
@@ -111,7 +112,7 @@ OSAL_IRQ_HANDLER(Vector5C) {
     adcp->current_channel = (adcp->current_channel + 1) & ADC_CHANNEL_MASK;
     adc_lld_config_next_channel(adcp, adcp->adc->CONFIG);
     adcp->adc->TASKS_START = 1;
-  } else {
+  } else if (adcp->grpp == NULL) {
     adc_lld_stop_conversion(adcp);
   }
 

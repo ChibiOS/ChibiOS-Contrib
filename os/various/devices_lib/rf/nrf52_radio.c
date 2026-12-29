@@ -1031,8 +1031,8 @@ nrf52_error_t radio_pop_tx(void) {
 
     nvicDisableVector(RADIO_IRQn);
 
-    if (++tx_fifo.entry_point >= NRF52_TX_FIFO_SIZE) {
-        tx_fifo.entry_point = 0;
+    if (++tx_fifo.exit_point >= NRF52_TX_FIFO_SIZE) {
+        tx_fifo.exit_point = 0;
     }
     tx_fifo.count--;
 
@@ -1102,7 +1102,7 @@ nrf52_error_t radio_set_prefixes(uint8_t const * p_prefixes, uint8_t num_pipes) 
 nrf52_error_t radio_set_prefix(uint8_t pipe, uint8_t prefix) {
     if (RFD1.state != NRF52_STATE_IDLE)
     	return NRF52_ERROR_BUSY;
-    if (pipe > 8)
+    if (pipe > 7)
     	return NRF52_ERROR_INVALID_PARAM;
 
     RFD1.config.address.pipe_prefixes[pipe] = prefix;

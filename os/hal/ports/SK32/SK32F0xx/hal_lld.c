@@ -89,6 +89,9 @@ void hal_lld_init(void) {
 #if defined(SK32_DMA_REQUIRED)
   dmaInit();
 #endif
+
+  /* IRQ subsystem initialization.*/
+  irqInit();
 }
 
 /**

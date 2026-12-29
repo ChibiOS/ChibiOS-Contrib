@@ -117,7 +117,7 @@ LDSCRIPT= $(STARTUPLD_CONTRIB)/MIMXRT1062.ld
 # setting.
 CSRC = $(ALLCSRC) \
        $(TESTSRC) \
-       main.c usbcfg.c $(CHIBIOS)/os/various/syscalls.c
+       main.c usbcfg.c $(CHIBIOS)/os/various/newlib_bindings/syscalls.c
 
 # C++ sources that can be compiled in ARM or THUMB mode depending on the global
 # setting.

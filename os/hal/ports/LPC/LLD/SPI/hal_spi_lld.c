@@ -57,9 +57,9 @@ void ssp_irq_handler_impl(SPIDriver *spip, LPC_SSPx_Type* ssp) {
   while (ssp->SR & SSP_SR_RxNotEmpty){
     if (spip->rxbuf) {
       if (spip->config->data_size > 8) {
-        ((uint16_t*)spip->txbuf)[spip->cnt] = (uint16_t)ssp->DR;
+        ((uint16_t*)spip->rxbuf)[spip->cnt] = (uint16_t)ssp->DR;
       } else {
-        ((uint8_t*)spip->txbuf)[spip->cnt] = (uint8_t)ssp->DR;
+        ((uint8_t*)spip->rxbuf)[spip->cnt] = (uint8_t)ssp->DR;
       }
     } else {
       (void) ssp->DR;
@@ -68,9 +68,9 @@ void ssp_irq_handler_impl(SPIDriver *spip, LPC_SSPx_Type* ssp) {
     if (spip->cnt < spip->size) {
       if (spip->txbuf) {
         if (spip->config->data_size > 8) {
-          LPC_SSP1->DR = ((uint16_t*)spip->txbuf)[spip->cnt];
+          ssp->DR = ((uint16_t*)spip->txbuf)[spip->cnt];
         } else {
-          LPC_SSP1->DR = ((uint8_t*)spip->txbuf)[spip->cnt];
+          ssp->DR = ((uint8_t*)spip->txbuf)[spip->cnt];
         }
       } else {
         ssp->DR = 0;
@@ -348,7 +348,7 @@ uint16_t spi_lld_polled_exchange(SPIDriver *spip, uint16_t frame) {
       }
     }
     LPC_SSP1->DR = frame;
-    while((LPC_SSP1->SR & SSP_SR_RxNotEmpty) != 0){} // Wait till RxNotEmpty
+    while((LPC_SSP1->SR & SSP_SR_RxNotEmpty) == 0){} // Wait till RxNotEmpty
     return (uint16_t) LPC_SSP1->DR;
   }
 #endif

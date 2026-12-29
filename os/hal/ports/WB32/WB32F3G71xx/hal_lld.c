@@ -83,6 +83,14 @@ void hal_lld_init(void) {
 
   void SystemCoreClockUpdate(void);
   SystemCoreClockUpdate();
+
+  /* DMA subsystem initialization.*/
+#if defined(WB32_DMA_REQUIRED)
+  dmaInit();
+#endif
+
+  /* IRQ subsystem initialization.*/
+  irqInit();
 }
 
 /**
@@ -150,7 +158,7 @@ static void SetSysClock(void) {
 #if WB32_PPRE1 == 1
   RCC->APB1PRE |= 0x00;
 #else
-  RCC->APB1PRE |= (WB32_PPRE1 - 2);
+  RCC->APB1PRE |= ((WB32_PPRE1 - 2) << 1);
   RCC->APB1PRE |= 0x01;
 #endif /* WB32_PPRE1 == 1 */
 
@@ -201,7 +209,7 @@ static void SetSysClock(void) {
 #if WB32_HPRE == 1
   RCC->AHBPRE = 0x00;
 #else
-  RCC->AHBPRE = (WB32_HPRE - 2);
+  RCC->AHBPRE = ((WB32_HPRE - 2) << 1);
   RCC->AHBPRE |= 0x01;
 #endif /* WB32_HPRE == 1 */
 
@@ -210,7 +218,7 @@ static void SetSysClock(void) {
 #if WB32_PPRE2 == 1
   RCC->APB2PRE |= 0x00;
 #else
-  RCC->APB2PRE |= (WB32_PPRE2 - 2);
+  RCC->APB2PRE |= ((WB32_PPRE2 - 2) << 1);
   RCC->APB2PRE |= 0x01;
 #endif /* WB32_PPRE2 == 1 */
 
@@ -223,7 +231,7 @@ static void SetSysClock(void) {
 #if WB32_PLLDIV_VALUE == 1
   RCC->PLLPRE |= 0x00;
 #else
-  RCC->PLLPRE |= (WB32_PLLDIV_VALUE - 2);
+  RCC->PLLPRE |= ((WB32_PLLDIV_VALUE - 2) << 1);
   RCC->PLLPRE |= 0x01;
 #endif /* WB32_PLLDIV_VALUE == 1 */
 

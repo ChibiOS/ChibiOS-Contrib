@@ -122,8 +122,7 @@ static void crc_lld_serve_interrupt(CRCDriver *crcp, uint32_t flags) {
 
   if (crcp->rem_data_size) {
     /* Start DMA follow up transfer for next data chunk */
-    crc_lld_start_calc(crcp, crcp->rem_data_size,
-      (const void *)crcp->dmastp->channel->PADDR+0xffff);
+    crc_lld_start_calc(crcp, crcp->rem_data_size, crcp->next_buf);
   } else {
     /* Portable CRC ISR code defined in the high level driver, note, it is a macro.*/
     _crc_isr_code(crcp, crcp->crc->DATA ^ crcp->config->final_val);
@@ -174,7 +173,7 @@ void crc_lld_start(CRCDriver *crcp) {
                   GD32_DMA_CTL_MWIDTH_WORD | GD32_DMA_CTL_PWIDTH_WORD |
                   GD32_DMA_CTL_ERRIE       | GD32_DMA_CTL_FTFIE |
                   GD32_DMA_CTL_PRIO(GD32_CRC_CRC0_DMA_PRIORITY);
-  {
+  if (crcp->state == CRC_STOP) {
     crcp->dmastp = dmaStreamAlloc(GD32_CRC_CRC0_DMA_STREAM,
                                                  GD32_CRC_CRC0_DMA_IRQ_PRIORITY,
                                                  (gd32_dmaisr_t)crc_lld_serve_interrupt,
@@ -238,10 +237,10 @@ uint32_t crc_lld_calc(CRCDriver *crcp, size_t n, const void *buf) {
 
 #if CRC_USE_DMA == TRUE
 void crc_lld_start_calc(CRCDriver *crcp, size_t n, const void *buf) {
-  /* The GD32 DMA can only handle max 65535 bytes per transfer
-   * because it's data count register has only 16 bit. */
-  size_t sz = (n > 0xffff) ? 0xffff : n;
-  crcp->rem_data_size = n-sz;
+  /* At most 65535 bytes per DMA transfer, rounded down to whole words.*/
+  size_t sz = (n > 0xfffc) ? 0xfffc : n;
+  crcp->rem_data_size = n - sz;
+  crcp->next_buf = (const uint8_t *)buf + sz;
 
   dmaStreamSetPeripheral(crcp->dmastp, buf);
   dmaStreamSetMemory0(crcp->dmastp, &crcp->crc->DATA);

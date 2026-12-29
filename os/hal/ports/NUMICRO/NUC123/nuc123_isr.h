@@ -58,7 +58,7 @@
 /*
  * ADC units.
  */
-#define NUC123_ADC_HANDLER          VectorB0
+#define NUC123_ADC_HANDLER          VectorB4
 #define NUC123_ADC_NUMBER           ADC_IRQn
 
 /*
@@ -81,7 +81,7 @@
 /*
  * I2S units.
  */
-#define NUC123_I2S_HANDLER         VectorB8
+#define NUC123_I2S_HANDLER         VectorAC
 #define NUC123_I2S_NUMBER          I2S_IRQn
 
 /*

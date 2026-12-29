@@ -98,6 +98,23 @@ static const USBEndpointConfig ep0config = {
 };
 
 /*===========================================================================*/
+/* Driver local functions.                                                   */
+/*===========================================================================*/
+
+/**
+ * @brief   Size of the next packet of an IN transfer.
+ */
+static size_t usb_in_chunk(USBDriver *usbp, usbep_t ep) {
+  const USBEndpointConfig *epcp = usbp->epc[ep];
+  size_t n = epcp->in_state->txsize - epcp->in_state->txcnt;
+  size_t max = (ep == 0) ? sizeof(ep0_buf) :
+               (ep == 1) ? sizeof(ep1_in_buf) : sizeof(ep2_in_buf);
+
+  if (max > epcp->in_maxsize) max = epcp->in_maxsize;
+  return (n > max) ? max : n;
+}
+
+/*===========================================================================*/
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
 
@@ -140,10 +157,7 @@ OSAL_IRQ_HANDLER(Vector58) {
         const USBEndpointConfig *epc0 = USBD1.epc[0];
         if (epc0 != NULL && epc0->in_state != NULL) {
           USBInEndpointState *isp = epc0->in_state;
-          size_t remaining = isp->txsize - isp->txcnt;
-          if (remaining > USB_EP0_PACKET_SIZE)
-            remaining = USB_EP0_PACKET_SIZE;
-          isp->txcnt += remaining;
+          isp->txcnt += usb_in_chunk(&USBD1, 0);
           if (isp->txcnt < isp->txsize) {
             /* More data remaining — usb_lld_start_in stages + arms next chunk. */
             usb_lld_start_in(&USBD1, 0);
@@ -154,18 +168,39 @@ OSAL_IRQ_HANDLER(Vector58) {
       } else {
         /* Guard: epc[ep_num] may be NULL before SET_CONFIGURATION completes. */
         if (USBD1.epc[ep_num] == NULL) break;
+        /* NAK immediately so the SIE does not retransmit the same buffer on
+         * the next host poll, usb_lld_start_in() re-arms the endpoint. */
         if (ep_num == 1) {
-          /* NAK immediately so the SIE does not retransmit the same buffer on
-           * the next host poll.  _usb_isr_invoke_in_cb notifies QMK that the
-           * transfer completed; QMK will call usb_lld_start_in (which re-arms
-           * with ACK) only when it has a new report to send. */
           R8_UEP1_CTRL = (R8_UEP1_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
+        } else if (ep_num == 2) {
+          R8_UEP2_CTRL = (R8_UEP2_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
+        }
+        /* Multi-packet transfer, send the next chunk. */
+        USBInEndpointState *isp = USBD1.epc[ep_num]->in_state;
+        if (isp != NULL) {
+          isp->txcnt += usb_in_chunk(&USBD1, ep_num);
+          if (isp->txcnt < isp->txsize) {
+            usb_lld_start_in(&USBD1, ep_num);
+            break;
+          }
         }
         _usb_isr_invoke_in_cb(&USBD1, ep_num);
       }
       break;
     case UIS_TOKEN_OUT:
       if (ep_num == 0) {
+        USBOutEndpointState *osp = &ep0_state.out;
+        size_t n = R8_USB_RX_LEN;
+        if (n > osp->rxsize - osp->rxcnt) n = osp->rxsize - osp->rxcnt;
+        if (n > 0) {
+          memcpy(osp->rxbuf + osp->rxcnt, ep0_buf, n);
+          osp->rxcnt += n;
+          if (n == USB_EP0_PACKET_SIZE && osp->rxcnt < osp->rxsize) {
+            /* More data expected, with the opposite toggle. */
+            R8_UEP0_CTRL ^= RB_UEP_R_TOG;
+            break;
+          }
+        }
         _usb_ep0out(&USBD1, 0);
       } else {
         _usb_isr_invoke_out_cb(&USBD1, ep_num);
@@ -390,21 +425,18 @@ void usb_lld_prepare_receive(USBDriver *usbp, usbep_t ep) {
  */
 void usb_lld_prepare_transmit(USBDriver *usbp, usbep_t ep) {
   USBInEndpointState *isp = usbp->epc[ep]->in_state;
-  size_t n = isp->txsize - isp->txcnt;
+  size_t n = usb_in_chunk(usbp, ep);
 
   switch (ep) {
   case 0:
-    if (n > USB_EP0_PACKET_SIZE) n = USB_EP0_PACKET_SIZE;
     if (n > 0) memcpy(ep0_buf, isp->txbuf + isp->txcnt, n);
     R8_UEP0_T_LEN = (uint8_t)n;
     break;
   case 1:
-    if (n > 64) n = 64;
     memcpy(ep1_in_buf, isp->txbuf + isp->txcnt, n);
     R8_UEP1_T_LEN = (uint8_t)n;
     break;
   case 2:
-    if (n > 32) n = 32;
     memcpy(ep2_in_buf, isp->txbuf + isp->txcnt, n);
     R8_UEP2_T_LEN = (uint8_t)n;
     break;

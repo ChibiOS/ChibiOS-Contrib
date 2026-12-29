@@ -192,7 +192,7 @@ void adc_lld_start(ADCDriver *adcp)
     }
 #endif
 
-    HWREG(UDMA_CHMAP0 + (adcp->dmanr / 8) * 4) |= (adcp->chnmap << (adcp->dmanr % 8));
+    dmaChannelMap(adcp->dmanr, adcp->chnmap);
   }
 }
 

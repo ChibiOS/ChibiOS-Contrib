@@ -103,7 +103,7 @@ static void align_check(const void *ptr, uint32_t len) {
  * @notapi
  */
 static void set_16bit_bus(NANDDriver *nandp) {
-#if STM32_NAND_BUS_WIDTH
+#if STM32_NAND_BUS_WIDTH == 8
   nandp->nand->PCR |= FSMC_PCR_PWID_16;
 #else
   (void)nandp;
@@ -111,7 +111,7 @@ static void set_16bit_bus(NANDDriver *nandp) {
 }
 
 static void set_8bit_bus(NANDDriver *nandp) {
-#if STM32_NAND_BUS_WIDTH
+#if STM32_NAND_BUS_WIDTH == 8
   nandp->nand->PCR &= ~FSMC_PCR_PWID_16;
 #else
   (void)nandp;
@@ -504,11 +504,12 @@ void nand_lld_reset(NANDDriver *nandp) {
 
   nandp->state = NAND_RESET;
 
+  osalSysLock();
   set_16bit_bus(nandp);
   nand_lld_write_cmd(nandp, NAND_CMD_RESET);
+  __DSB();
   set_8bit_bus(nandp);
 
-  osalSysLock();
   nand_lld_suspend_thread(nandp);
   osalSysUnlock();
 }

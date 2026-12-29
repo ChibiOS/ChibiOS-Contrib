@@ -88,7 +88,7 @@ static inline PORT_TypeDef* _pal_lld_ext_port(ioportid_t port) {
  * Generic interrupt handler.
  */
 static inline void irq_handler(PORT_TypeDef* const port,
-                               palevent_t* events) {
+                               uint32_t base) {
     iopadid_t pad;
     uint32_t pad_mask;
 
@@ -97,12 +97,12 @@ static inline void irq_handler(PORT_TypeDef* const port,
     port->ISFR = 0xFFFFFFFFU; /* Clear all pending interrupts on this port. */
     chSysUnlockFromISR();
 
-    /* invoke callbacks for pending interrupts */
+    /* Serve the pending events.*/
     for (pad = 0, pad_mask = 1U;
          pad < PAL_IOPORTS_WIDTH;
-         ++pad, ++events, pad_mask <<= 1) {
-        if (events->cb && (isfr & pad_mask)) {
-            events->cb(events->arg);
+         ++pad, pad_mask <<= 1) {
+        if (isfr & pad_mask) {
+            _pal_isr_code(base + pad);
         }
     }
 }
@@ -115,7 +115,7 @@ static inline void irq_handler(PORT_TypeDef* const port,
 #if defined(KINETIS_PORTA_IRQ_VECTOR)
 OSAL_IRQ_HANDLER(KINETIS_PORTA_IRQ_VECTOR) {
   OSAL_IRQ_PROLOGUE();
-  irq_handler(PORTA, _pal_events);
+  irq_handler(PORTA, 0U);
   OSAL_IRQ_EPILOGUE();
 }
 #endif /* defined(KINETIS_PORTA_IRQ_VECTOR) */
@@ -125,10 +125,10 @@ OSAL_IRQ_HANDLER(KINETIS_PORTA_IRQ_VECTOR) {
 #if defined(KINETIS_PORTD_IRQ_VECTOR)
 OSAL_IRQ_HANDLER(KINETIS_PORTD_IRQ_VECTOR) {
   OSAL_IRQ_PROLOGUE();
-  irq_handler(PORTB, _pal_events + PAL_IOPORTS_WIDTH);
-  irq_handler(PORTC, _pal_events + PAL_IOPORTS_WIDTH * 2);
-  irq_handler(PORTD, _pal_events + PAL_IOPORTS_WIDTH * 3);
-  irq_handler(PORTE, _pal_events + PAL_IOPORTS_WIDTH * 4);
+  irq_handler(PORTB, PAL_IOPORTS_WIDTH);
+  irq_handler(PORTC, PAL_IOPORTS_WIDTH * 2);
+  irq_handler(PORTD, PAL_IOPORTS_WIDTH * 3);
+  irq_handler(PORTE, PAL_IOPORTS_WIDTH * 4);
   OSAL_IRQ_EPILOGUE();
 }
 #endif /* defined(KINETIS_PORTD_IRQ_VECTOR) */
@@ -138,8 +138,8 @@ OSAL_IRQ_HANDLER(KINETIS_PORTD_IRQ_VECTOR) {
 #if defined(KINETIS_PORTD_IRQ_VECTOR)
 OSAL_IRQ_HANDLER(KINETIS_PORTD_IRQ_VECTOR) {
   OSAL_IRQ_PROLOGUE();
-  irq_handler(PORTC, _pal_events + PAL_IOPORTS_WIDTH * 2);
-  irq_handler(PORTD, _pal_events + PAL_IOPORTS_WIDTH * 3);
+  irq_handler(PORTC, PAL_IOPORTS_WIDTH * 2);
+  irq_handler(PORTD, PAL_IOPORTS_WIDTH * 3);
   OSAL_IRQ_EPILOGUE();
 }
 #endif /* defined(KINETIS_PORTD_IRQ_VECTOR) */
@@ -155,7 +155,7 @@ OSAL_IRQ_HANDLER(KINETIS_PORTD_IRQ_VECTOR) {
 #if defined(KINETIS_PORTB_IRQ_VECTOR)
 OSAL_IRQ_HANDLER(KINETIS_PORTB_IRQ_VECTOR) {
   OSAL_IRQ_PROLOGUE();
-  irq_handler(PORTB, _pal_events + PAL_IOPORTS_WIDTH);
+  irq_handler(PORTB, PAL_IOPORTS_WIDTH);
   OSAL_IRQ_EPILOGUE();
 }
 #endif /* defined(KINETIS_EXT_PORTB_IRQ_VECTOR */
@@ -168,7 +168,7 @@ OSAL_IRQ_HANDLER(KINETIS_PORTB_IRQ_VECTOR) {
 #if defined(KINETIS_PORTC_IRQ_VECTOR)
 OSAL_IRQ_HANDLER(KINETIS_PORTC_IRQ_VECTOR) {
   OSAL_IRQ_PROLOGUE();
-  irq_handler(PORTC, _pal_events + PAL_IOPORTS_WIDTH * 2);
+  irq_handler(PORTC, PAL_IOPORTS_WIDTH * 2);
   OSAL_IRQ_EPILOGUE();
 }
 #endif /* defined(KINETIS_PORTC_IRQ_VECTOR) */
@@ -181,7 +181,7 @@ OSAL_IRQ_HANDLER(KINETIS_PORTC_IRQ_VECTOR) {
 #if defined(KINETIS_PORTD_IRQ_VECTOR)
 OSAL_IRQ_HANDLER(KINETIS_PORTD_IRQ_VECTOR) {
   OSAL_IRQ_PROLOGUE();
-  irq_handler(PORTD, _pal_events + PAL_IOPORTS_WIDTH * 3);
+  irq_handler(PORTD, PAL_IOPORTS_WIDTH * 3);
   OSAL_IRQ_EPILOGUE();
 }
 #endif /* defined(KINETIS_PORTD_IRQ_VECTOR) */
@@ -194,7 +194,7 @@ OSAL_IRQ_HANDLER(KINETIS_PORTD_IRQ_VECTOR) {
 #if defined(KINETIS_PORTE_IRQ_VECTOR)
 OSAL_IRQ_HANDLER(KINETIS_PORTE_IRQ_VECTOR) {
   OSAL_IRQ_PROLOGUE();
-  irq_handler(PORTE, _pal_events + PAL_IOPORTS_WIDTH * 4);
+  irq_handler(PORTE, PAL_IOPORTS_WIDTH * 4);
   OSAL_IRQ_EPILOGUE();
 }
 #endif /* defined(KINETIS_PORTE_IRQ_VECTOR) */
@@ -267,10 +267,11 @@ void _pal_lld_setgroupmode(ioportid_t port,
                            ioportmask_t mask,
                            iomode_t mode) {
   int i;
-  (void)mask;
 
   for (i = 0; i < PADS_PER_PORT; i++) {
-    pal_lld_setpadmode(port, i, mode);
+    if ((mask & ((uint32_t)1 << i)) != 0U) {
+      pal_lld_setpadmode(port, i, mode);
+    }
   }
 }
 
@@ -295,7 +296,11 @@ void _pal_lld_setpadmode(ioportid_t port,
 
   osalDbgAssert(pad < PADS_PER_PORT, "pal_lld_setpadmode() #1, invalid pad");
 
-  if (mode == PAL_MODE_OUTPUT_PUSHPULL)
+  if ((mode == PAL_MODE_OUTPUT_PUSHPULL)
+#if KINETIS_GPIO_HAS_OPENDRAIN
+      || (mode == PAL_MODE_OUTPUT_OPENDRAIN)
+#endif
+     )
     port->PDDR |= ((uint32_t) 1 << pad);
   else
     port->PDDR &= ~((uint32_t) 1 << pad);
@@ -464,7 +469,8 @@ void _pal_lld_enablepadevent(ioportid_t ioport,
         default:
             return;
     }
-    port->PCR[pad] |= PORTx_PCRn_IRQC(pcr_mode);
+    port->PCR[pad] = (port->PCR[pad] & ~PORTx_PCRn_IRQC_MASK) |
+                     PORTx_PCRn_IRQC(pcr_mode);
 }
 
 /**

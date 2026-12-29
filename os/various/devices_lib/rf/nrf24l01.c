@@ -44,6 +44,7 @@
 /*===========================================================================*/
 
 #define ACTIVATE                  0x73
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -348,7 +349,7 @@ NRF24L01_status_t nrf24l01FlushRx(SPIDriver *spip) {
  */
 NRF24L01_status_t nrf24l01Activate(SPIDriver *spip) {
 
-  uint8_t txbuf[2] = {NRF24L01_CMD_FLUSH_RX, ACTIVATE};
+  uint8_t txbuf[2] = {NRF24L01_CMD_ACTIVATE, ACTIVATE};
   uint8_t rxbuf[2];
   spiSelect(spip);
   spiExchange(spip, 2, txbuf, rxbuf);
@@ -396,13 +397,13 @@ NRF24L01_status_t nrf24l01ReadRxPlWid(SPIDriver *spip, uint8_t *ppaylen) {
 NRF24L01_status_t nrf24l01WriteAckPl(SPIDriver *spip, uint8_t ppp, uint8_t paylen,
                                        uint8_t* payload){
 
-  payload[0] = NRF24L01_CMD_W_ACK_PAYLOAD | NRF24L01_MAX_PPP;
+  uint8_t cmd = NRF24L01_CMD_W_ACK_PAYLOAD | ppp;
   uint8_t status;
   if((paylen > NRF24L01_MAX_PL_LENGHT) || (ppp > NRF24L01_MAX_PPP)) {
     return 0;
   }
   spiSelect(spip);
-  spiExchange(spip, 1, payload, &status);
+  spiExchange(spip, 1, &cmd, &status);
   spiSend(spip, paylen, payload);
   spiUnselect(spip);
   return status;
@@ -424,13 +425,13 @@ NRF24L01_status_t nrf24l01WriteAckPl(SPIDriver *spip, uint8_t ppp, uint8_t payle
 NRF24L01_status_t nrf24l01WriteTxPlNoAck(SPIDriver *spip, uint8_t paylen,
                                     uint8_t* txbuf) {
 
-  txbuf[0] = NRF24L01_CMD_W_TX_PAYLOAD_NOACK;
+  uint8_t cmd = NRF24L01_CMD_W_TX_PAYLOAD_NOACK;
   uint8_t status;
   if(paylen > NRF24L01_MAX_PL_LENGHT) {
     return 0;
   }
   spiSelect(spip);
-  spiExchange(spip, 1, txbuf, &status);
+  spiExchange(spip, 1, &cmd, &status);
   spiSend(spip, paylen, txbuf);
   spiUnselect(spip);
   return status;

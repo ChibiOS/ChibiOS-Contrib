@@ -85,7 +85,7 @@
  *          transfer.
  */
 #if !defined(SK32_I2C_ERROR_HOOK) || defined(__DOXYGEN__)
-#define SK32_I2C_ERROR_HOOK(i2cp)           osalSysHalt("I2C failure")
+#define SK32_I2C_ERROR_HOOK(i2cp)           (void)(i2cp)
 #endif
 /** @} */
 

@@ -196,7 +196,7 @@ static void _post(USBHUVCDriver *uvcdp, usbh_urb_t *urb, memory_pool_t *mp, uint
 				uurberr("UVC: error, mailbox overrun");
 			}
 			/* couldn't post the message, free the newly allocated buffer */
-			chPoolFreeI(&uvcdp->mp_status, new_msg);
+			chPoolFreeI(mp, new_msg);
 		}
 	} else {
 		uurberrf("UVC: error, %s pool overrun", mp == &uvcdp->mp_data ? "data" : "status");

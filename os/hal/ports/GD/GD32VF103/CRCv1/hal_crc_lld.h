@@ -209,6 +209,10 @@ struct CRCDriver {
    */
   size_t rem_data_size;
   /**
+   * @brief   Next chunk of data.
+   */
+  const uint8_t             *next_buf;
+  /**
    * @brief CRC DMA stream
    */
   const gd32_dma_stream_t  *dmastp;

@@ -137,7 +137,7 @@
 #error "SSI2 not present in the selected device"
 #endif
 
-#if TIVA_SPI_USE_SSI3 && !TIVA_HAS_SSI03
+#if TIVA_SPI_USE_SSI3 && !TIVA_HAS_SSI3
 #error "SSI3 not present in the selected device"
 #endif
 

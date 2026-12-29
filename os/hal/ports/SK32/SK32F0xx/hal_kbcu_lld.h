@@ -65,8 +65,8 @@
  * @brief   Mask used to clear the managed IER fields before programming.
  * @note    Equal to the vendor IER_CLEAR_Mask.
  */
-#define SK32_KBCU_IER_OWNED_MASK        KBCU_IER_FRAME | KBCU_IER_KEYIE |    \
-                                        KBCU_IER_COLIE | KBCU_IER_FRAMEIE
+#define SK32_KBCU_IER_OWNED_MASK        (KBCU_IER_FRAME | KBCU_IER_KEYIE |   \
+                                         KBCU_IER_COLIE | KBCU_IER_FRAMEIE)
 
 /**
  * @brief   Number of KSR (key status) registers.
