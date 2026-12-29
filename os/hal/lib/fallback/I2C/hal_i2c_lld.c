@@ -96,9 +96,8 @@ static inline void i2c_delay(I2CDriver *i2cp) {
 
 static inline msg_t i2c_check_arbitration(I2CDriver *i2cp) {
 #if (SW_I2C_USE_OPENDRAIN == FALSE)
-  palSetLineMode(i2cp->config->sda, PAL_MODE_INPUT);
+  palSetLineMode(i2cp->config->sda, PAL_MODE_INPUT_PULLUP);
 #endif
-  i2c_delay(i2cp);
   if (palReadLine(i2cp->config->sda) == PAL_LOW) {
     i2cp->errors |= I2C_ARBITRATION_LOST;
     return MSG_RESET;
@@ -122,7 +121,7 @@ static inline msg_t i2c_check_timeout(I2CDriver *i2cp) {
 
 static msg_t i2c_wait_clock(I2CDriver *i2cp) {
 #if (SW_I2C_USE_OPENDRAIN == FALSE)
-  palSetLineMode(i2cp->config->scl, PAL_MODE_INPUT);
+  palSetLineMode(i2cp->config->scl, PAL_MODE_INPUT_PULLUP);
 #endif
   i2c_delay(i2cp);
 
@@ -213,7 +212,9 @@ static msg_t i2c_write_bit(I2CDriver *i2cp, unsigned bit) {
 static msg_t i2c_read_bit(I2CDriver *i2cp) {
   msg_t bit;
 #if (SW_I2C_USE_OPENDRAIN == FALSE)
-  palSetLineMode(i2cp->config->sda, PAL_MODE_INPUT);
+  palSetLineMode(i2cp->config->sda, PAL_MODE_INPUT_PULLUP);
+#else
+  palSetLine(i2cp->config->sda);
 #endif
   i2c_delay(i2cp);
   palSetLine(i2cp->config->scl);
@@ -225,10 +226,12 @@ static msg_t i2c_read_bit(I2CDriver *i2cp) {
 
   bit = palReadLine(i2cp->config->sda);
 #if (SW_I2C_USE_OPENDRAIN == FALSE)
-  palSetLineMode(i2cp->config->sda, PAL_MODE_OUTPUT_PUSHPULL);
-#endif
   palClearLine(i2cp->config->scl);
-  i2c_delay(i2cp);
+  palClearLine(i2cp->config->sda);  /* Pre-set output register low */
+  palSetLineMode(i2cp->config->sda, PAL_MODE_OUTPUT_PUSHPULL);
+#else
+  palClearLine(i2cp->config->scl);
+#endif
 
   return bit;
 }
@@ -238,17 +241,10 @@ static msg_t i2c_write_byte(I2CDriver *i2cp, uint8_t byte) {
 
   CHECK_ERROR(i2c_check_timeout(i2cp));
 
-#if (SW_I2C_USE_OPENDRAIN == TRUE) || defined(__DOXYGEN__)
   uint8_t mask;
   for (mask = 0x80U; mask > 0U; mask >>= 1U) {
     CHECK_ERROR(i2c_write_bit(i2cp, (byte & mask) != 0));
   }
-#else
-  for(uint8_t i = 0; i < 8; i++) {
-    unsigned bit = ((0x80U >> i) & byte);
-    CHECK_ERROR(i2c_write_bit(i2cp, bit));
-  }
-#endif
   msg = i2c_read_bit(i2cp);
   CHECK_ERROR(msg);
 
@@ -347,8 +343,17 @@ void i2c_lld_init(void) {
  */
 void i2c_lld_start(I2CDriver *i2cp) {
 
-  /* Does nothing.*/
-  (void)i2cp;
+#if (SW_I2C_USE_OPENDRAIN == FALSE)
+  /* Push-pull mode with INPUT switching */
+  palSetLine(i2cp->config->sda);
+  palSetLine(i2cp->config->scl);
+  palSetLineMode(i2cp->config->sda, PAL_MODE_OUTPUT_PUSHPULL);
+  palSetLineMode(i2cp->config->scl, PAL_MODE_OUTPUT_PUSHPULL);
+#else
+  /* The board configures the pins as open-drain.*/
+  palSetLine(i2cp->config->sda);
+  palSetLine(i2cp->config->scl);
+#endif
 }
 
 /**
