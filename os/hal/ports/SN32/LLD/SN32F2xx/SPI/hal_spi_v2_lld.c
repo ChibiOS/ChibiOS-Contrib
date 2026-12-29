@@ -107,8 +107,10 @@ static inline void spi_lld_irq_handler(SPIDriver *spip) {
     } else if (spip->txidx < spip->count) {
       /* One TX write per received byte keeps the FIFO level constant
        * after the preload done in spi_lld_exchange(). */
-      spip->spi->DATA = spip->txbuf ? spip->txbuf[spip->txidx++] : 0x00;
-    } else {
+      spip->spi->DATA = spip->txbuf ? spip->txbuf[spip->txidx] : 0x00;
+      spip->txidx++;
+    } else if (spip->config->slave) {
+      /* A master must not write more, each write clocks a byte.*/
       spip->spi->DATA = 0x00;
     }
   }
