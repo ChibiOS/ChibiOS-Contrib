@@ -27,8 +27,6 @@
 #include "shell.h"
 #include "chprintf.h"
 
-char ** endptr;
-
 /*
  * Shell history buffer
  */
@@ -45,11 +43,11 @@ char *completion_buffer[SHELL_MAX_COMPLETIONS];
 static void cmd_argt(BaseSequentialStream *chp, int argc, char *argv[]) {
   size_t n;
 
-  if (argc > 1) {
+  if (argc != 1) {
     chprintf(chp, "Usage: arg_test arg\r\n");
     return;
   }
-  n = strtol(argv[0], endptr, 0);
+  n = strtol(argv[0], NULL, 0);
   chprintf(chp, "Argument is: %u\r\n", n);
 }
 

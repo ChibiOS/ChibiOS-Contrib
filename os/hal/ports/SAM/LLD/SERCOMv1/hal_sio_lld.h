@@ -202,11 +202,11 @@
  *
  * @notapi
  */
-#define sio_lld_has_rx_errors(siop)                                           \
-  (((siop->usart->SERCOM_STATUS &                                             \
-     (SERCOM_USART_INT_STATUS_BUFOVF_Msk | SERCOM_USART_INT_STATUS_FERR_Msk | \
-      SERCOM_USART_INT_STATUS_PERR_Msk)) != 0) |                              \
-   ((siop->usart->SERCOM_INTFLAG & SERCOM_USART_INT_INTFLAG_RXBRK_Msk) != 0))
+#define sio_lld_has_rx_errors(siop)                                            \
+  ((((siop)->usart->SERCOM_STATUS & (SERCOM_USART_INT_STATUS_BUFOVF_Msk |      \
+                                     SERCOM_USART_INT_STATUS_FERR_Msk |        \
+                                     SERCOM_USART_INT_STATUS_PERR_Msk)) != 0U) ||\
+   (((siop)->usart->SERCOM_INTFLAG & SERCOM_USART_INT_INTFLAG_RXBRK_Msk) != 0U))
 
 /**
  * @brief   Determines the state of the TX FIFO.

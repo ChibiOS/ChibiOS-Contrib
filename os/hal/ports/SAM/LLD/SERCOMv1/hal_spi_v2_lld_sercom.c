@@ -112,6 +112,7 @@ static msg_t sercom_spi_lld_get_dma(SPIDriver* spip, uint8_t rxstream,
     return HAL_RET_NO_RESOURCE;
   }
   spip->dmaTxId = (uint8_t)dmacId;
+  spip->txsource = 0xFFFFFFFFU;
 
   return HAL_RET_SUCCESS;
 }

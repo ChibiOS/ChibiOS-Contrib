@@ -22,5 +22,5 @@ There are multiple ways to observe the PWM output:
 
 ** Build Procedure **
 
-The demo has been tested using gcc version 9.3.1 (GNU Arm Embedded Toolchain 9-2020-q2-update).
-Just modify the TRGT line in the makefile in order to use different GCC ports.
+Run make with an arm-none-eabi GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.

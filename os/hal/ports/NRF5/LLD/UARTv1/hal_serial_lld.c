@@ -293,6 +293,7 @@ void sd_lld_start(SerialDriver *sdp, const SerialConfig *config) {
       "must configure at least an RX or TX pad");
 
   if (sdp->state == SD_STOP) {
+    sdp->tx_busy = 0;
 
 #if NRF5_SERIAL_USE_UART0 == TRUE
     if (sdp == &SD1) {

@@ -219,7 +219,6 @@ static uint32_t reflect(uint32_t data, uint8_t nBits) {
  */
 void crc_lld_init(void) {
   crcObjectInit(&CRCD1);
-  CRCD1.crc = CRCD1.config->initial_val;
 }
 
 /**
@@ -293,11 +292,11 @@ uint32_t crc_lld_calc(CRCDriver *crcp, size_t n, const void *buf) {
   }
 #endif
 
-#if (CRCSW_PROGRAMMABLE == TRUE)
-  // Mask off bits to poly size
-  uint32_t mask = 1 << (crcp->config->poly_size - 1);
+  /* Mask off bits to poly size.*/
+  uint32_t mask = 1U << (crcp->config->poly_size - 1);
   mask |= (mask - 1);
 
+#if (CRCSW_PROGRAMMABLE == TRUE)
   crc = crcp->crc;
   if (crcp->config->table == NULL) {
     for (i = 0; i < n; i++) {

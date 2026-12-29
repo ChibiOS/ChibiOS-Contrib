@@ -115,6 +115,9 @@
 #if defined(CH_CFG_ST_TIMEDELTA) && (CH_CFG_ST_TIMEDELTA < 5)
 #error "CH_CFG_ST_TIMEDELTA is too low"
 #endif
+#if OSAL_ST_RESOLUTION != 16
+#error "The RTC counter has 24 bits, CH_CFG_ST_RESOLUTION must be 16"
+#endif
 #if NRF5_ST_USE_TIMER0 == TRUE
 #error "Freeruning (tick-less) mode not supported with TIMER, use RTC"
 #endif

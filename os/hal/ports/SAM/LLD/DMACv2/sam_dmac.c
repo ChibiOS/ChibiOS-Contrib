@@ -167,6 +167,7 @@ static void dmacInterrupt(uint8_t id)
   uint8_t chanIntFlagStatus = 0U;
   
   chanIntFlagStatus = (uint8_t)DMAC_REGS->CHANNEL[id].DMAC_CHINTFLAG;
+  DMAC_REGS->CHANNEL[id].DMAC_CHINTFLAG = chanIntFlagStatus;
   dmacChnlDisableIRQn(id);
   if (dmac.channel[id].func != NULL) {
     dmac.channel[id].func(dmac.channel[id].param, chanIntFlagStatus);

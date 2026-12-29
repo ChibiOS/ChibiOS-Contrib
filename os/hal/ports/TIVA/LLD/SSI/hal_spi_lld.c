@@ -259,14 +259,14 @@ void spi_lld_start(SPIDriver *spip)
     }
 #endif
 #if TIVA_SPI_USE_SSI2
-    if (&SPID2 == spip) {
+    if (&SPID3 == spip) {
       bool b;
       b = udmaChannelAllocate(spip->dmarxnr);
       osalDbgAssert(!b, "channel already allocated");
       b = udmaChannelAllocate(spip->dmatxnr);
       osalDbgAssert(!b, "channel already allocated");
 
-      /* Enable SSI0 module.*/
+      /* Enable SSI2 module.*/
       HWREG(SYSCTL_RCGCSSI) |= (1 << 2);
       while (!(HWREG(SYSCTL_PRSSI) & (1 << 2)))
         ;
@@ -275,14 +275,14 @@ void spi_lld_start(SPIDriver *spip)
     }
 #endif
 #if TIVA_SPI_USE_SSI3
-    if (&SPID2 == spip) {
+    if (&SPID4 == spip) {
       bool b;
       b = udmaChannelAllocate(spip->dmarxnr);
       osalDbgAssert(!b, "channel already allocated");
       b = udmaChannelAllocate(spip->dmatxnr);
       osalDbgAssert(!b, "channel already allocated");
 
-      /* Enable SSI0 module.*/
+      /* Enable SSI3 module.*/
       HWREG(SYSCTL_RCGCSSI) |= (1 << 3);
       while (!(HWREG(SYSCTL_PRSSI) & (1 << 3)))
         ;
@@ -291,8 +291,8 @@ void spi_lld_start(SPIDriver *spip)
     }
 #endif
 
-    HWREG(UDMA_CHMAP0 + (spip->dmarxnr / 8) * 4) |= (spip->rxchnmap << (spip->dmarxnr % 8));
-    HWREG(UDMA_CHMAP0 + (spip->dmatxnr / 8) * 4) |= (spip->txchnmap << (spip->dmatxnr % 8));
+    dmaChannelMap(spip->dmarxnr, spip->rxchnmap);
+    dmaChannelMap(spip->dmatxnr, spip->txchnmap);
   }
   /* Set master operation mode.*/
   HWREG(spip->ssi + SSI_O_CR1) = 0;
@@ -551,8 +551,8 @@ void spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf)
                                    UDMA_CHCTL_XFERSIZE(n) |
                                    UDMA_CHCTL_XFERMODE_BASIC;
 
-    primary[spip->dmarxnr].dstendp = (void *)(spip->ssi + SSI_O_DR);
-    primary[spip->dmarxnr].srcendp = &dummyrx;
+    primary[spip->dmarxnr].srcendp = (void *)(spip->ssi + SSI_O_DR);
+    primary[spip->dmarxnr].dstendp = &dummyrx;
     primary[spip->dmarxnr].chctl = UDMA_CHCTL_DSTSIZE_8 | UDMA_CHCTL_DSTINC_NONE |
                                    UDMA_CHCTL_SRCSIZE_8 | UDMA_CHCTL_SRCINC_NONE |
                                    UDMA_CHCTL_ARBSIZE_4 |
@@ -569,8 +569,8 @@ void spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf)
                                    UDMA_CHCTL_XFERSIZE(n) |
                                    UDMA_CHCTL_XFERMODE_BASIC;
 
-    primary[spip->dmarxnr].dstendp = (void *)(spip->ssi + SSI_O_DR);
-    primary[spip->dmarxnr].srcendp = &dummyrx;
+    primary[spip->dmarxnr].srcendp = (void *)(spip->ssi + SSI_O_DR);
+    primary[spip->dmarxnr].dstendp = &dummyrx;
     primary[spip->dmarxnr].chctl = UDMA_CHCTL_DSTSIZE_16 | UDMA_CHCTL_DSTINC_NONE |
                                    UDMA_CHCTL_SRCSIZE_16 | UDMA_CHCTL_SRCINC_NONE |
                                    UDMA_CHCTL_ARBSIZE_4 |

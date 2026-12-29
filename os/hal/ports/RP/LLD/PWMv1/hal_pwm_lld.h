@@ -259,7 +259,7 @@ struct PWMDriver {
  * @notapi
  */
 #define pwm_lld_change_period(pwmp, period) \
-  ((pwmp)->pwm->CH[(pwmp)->timer_id].TOP = (period))
+  ((pwmp)->pwm->CH[(pwmp)->timer_id].TOP = (period) - 1U)
 
 /*===========================================================================*/
 /* External declarations.                                                    */

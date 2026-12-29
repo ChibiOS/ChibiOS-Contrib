@@ -64,7 +64,7 @@ SIODriver SIOD6;
  * @brief   SIO7 driver identifier.
  */
 #if (SAM_SIO_USE_SERCOM6 == TRUE) || defined(__DOXYGEN__)
-SIODriver SIOD6;
+SIODriver SIOD7;
 #endif
 
 /**

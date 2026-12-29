@@ -39,24 +39,20 @@
 #ifdef osalDbgCheck
 #undef osalDbgCheck
 #endif
-#define osalDbgCheck(c, func) {                                               \
-  (void)(c), (void)__QUOTE_THIS(func)"()";                                  \
-}
+#define osalDbgCheck(c) (void)(c)
 
 #ifdef osalDbgAssert
 #undef osalDbgAssert
 #endif
-#define osalDbgAssert(c, m, r) {                                              \
-  (void)(c);                                                                \
-}
+#define osalDbgAssert(c, r) (void)(c)
 
 #ifdef osalDbgCheckClassS
 #undef osalDbgCheckClassS
 #endif
 #define osalDbgCheckClassS() {}
 
-#ifdef osalDbgCheckClassS
-#undef osalDbgCheckClassS
+#ifdef osalDbgCheckClassI
+#undef osalDbgCheckClassI
 #endif
 #define osalDbgCheckClassI() {}
 

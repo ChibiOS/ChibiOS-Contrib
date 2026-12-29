@@ -191,11 +191,8 @@ static uint16_t UCAxMCTLW(uint32_t baud, uint32_t freq) {
   uint16_t n = freq / baud;
   /*uint16_t frac = (freq * 10000 / baud) - ((freq / baud) * 10000);*/
   uint16_t frac = (freq - (n * baud)) * 10000 / baud;
-  if (n > 16) {
-    while (n > 16) {
-      n -= 16;
-    }
-    return (UCBRS(frac) << 8) | (n << 4) | UCOS16;
+  if (n >= 16) {
+    return (UCBRS(frac) << 8) | ((n & 15) << 4) | UCOS16;
   }
   return UCBRS(frac) << 8;
 }
@@ -210,7 +207,7 @@ static uint16_t UCAxMCTLW(uint32_t baud, uint32_t freq) {
  */
 static uint16_t UCAxBRW(uint32_t baud, uint32_t freq) {
   uint16_t n = freq / baud;
-  if (n > 16) {
+  if (n >= 16) {
     return n >> 4;
   }
   return n;
@@ -247,7 +244,7 @@ static void usart1_init(const SerialConfig * config) {
 #if (MSP430X_SERIAL_USE_USART2 == TRUE) || defined(__DOXYGEN__)
 static void usart2_init(const SerialConfig * config) {
   UCA2BRW   = UCAxBRW(config->sc_bitrate, MSP430X_USART2_CLK_FREQ);
-  UCA2MCTLW = UCAxMCTLW(config->sc_bitrate);
+  UCA2MCTLW = UCAxMCTLW(config->sc_bitrate, MSP430X_USART2_CLK_FREQ);
   UCA2STATW = 0;
   UCA2ABCTL = 0;
   UCA2IRCTL = 0;

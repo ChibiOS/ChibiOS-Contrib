@@ -78,8 +78,8 @@
 /**
  * @brief   Enables or disables the HSI clock source.
  */
-#if !defined(SAM_OSC8_ENABLED) || defined(__DOXYGEN__)
-#define SAM_OSC8_ENABLED TRUE
+#if !defined(SAM_OSC8M_ENABLED) || defined(__DOXYGEN__)
+#define SAM_OSC8M_ENABLED TRUE
 #endif
 
 /**
@@ -143,6 +143,18 @@
 /*===========================================================================*/
 /* Driver macros.                                                            */
 /*===========================================================================*/
+
+/**
+ * @brief   Returns the frequency of a clock point in Hz.
+ * @note    Static implementation.
+ *
+ * @param[in] clkpt     clock point to be returned
+ * @return              The clock point frequency in Hz or zero if the
+ *                      frequency is unknown.
+ *
+ * @notapi
+ */
+#define hal_lld_get_clock_point(clkpt) 0U
 
 /*===========================================================================*/
 /* External declarations.                                                    */

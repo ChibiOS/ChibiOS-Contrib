@@ -680,26 +680,22 @@ void icu_lld_start_capture(ICUDriver *icup) {
 
 /**
  * @brief   Waits for a completed capture.
- * @note    The operation is performed in polled mode.
- * @note    In order to use this function notifications must be disabled.
+ * @note    Polled captures are not supported by this driver, use the
+ *          notification callbacks instead.
  *
  * @param[in] icup      pointer to the @p ICUDriver object
  * @return              The capture status.
- * @retval false        if the capture is successful.
- * @retval true         if a timer overflow occurred.
+ * @retval true         always, no capture is performed.
  *
  * @notapi
  */
 bool icu_lld_wait_capture(ICUDriver *icup) {
 
-  /* If the driver is still in the ICU_WAITING state then we need to wait
-     for the first activation edge.*/
-  if (icup->state == ICU_WAITING)
-    if (icu_lld_wait_edge(icup))
-      return true;
+  (void)icup;
 
-  /* This edge marks the availability of a capture result.*/
-  return icu_lld_wait_edge(icup);
+  osalDbgAssert(false, "not supported");
+
+  return true;
 }
 
 /**

@@ -24,8 +24,6 @@
  */
 
 #include "hal.h"
-#include <string.h>
-
 #if HAL_USE_UART || defined(__DOXYGEN__)
 
 /*===========================================================================*/
@@ -383,7 +381,6 @@ void uart_lld_start(UARTDriver *uartp) {
       u->INTENSET = UARTE_INTENSET_ERROR_Msk;
       if (config->rx_pad != NRF5_UART_PAD_DISCONNECTED) {
           u->INTENSET |= UARTE_INTENSET_ENDRX_Msk;
-          u->INTENSET |= UARTE_INTENSET_RXTO_Msk;
       }
       if (config->tx_pad != NRF5_UART_PAD_DISCONNECTED) {
           u->INTENSET |= UARTE_INTENSET_TXSTARTED_Msk;
@@ -425,19 +422,19 @@ void uart_lld_stop(UARTDriver *uartp) {
  *
  * @param[in] uartp     pointer to the @p UARTDriver object
  * @param[in] n         number of data frames to send
- * @param[in] txbuf     the pointer to the transmit buffer
+ * @param[in] txbuf     the pointer to the transmit buffer, it must be in RAM
  *
  * @notapi
  */
-void uart_lld_start_send(UARTDriver *uartp, uint8_t n, const void *txbuf) {
+void uart_lld_start_send(UARTDriver *uartp, size_t n, const void *txbuf) {
   NRF_UARTE_Type *u=uartp->uart;
 
-  /* RAM buffer for Easy DMA.*/
-  uint8_t buf[n];
-  memcpy(&buf, txbuf, n);
+  /* EasyDMA can only access the RAM.*/
+  osalDbgCheck((uint32_t)txbuf >= 0x20000000U);
+  osalDbgCheck(n <= UARTE_TXD_MAXCNT_MAXCNT_Msk);
 
   /* TX DMA channel preparation.*/
-  u->TXD.PTR = (uint32_t) &buf;
+  u->TXD.PTR = (uint32_t) txbuf;
   u->TXD.MAXCNT = n;
 
   u->INTENSET = UARTE_INTENSET_TXSTARTED_Msk;
@@ -496,8 +493,10 @@ size_t uart_lld_stop_send(UARTDriver *uartp) {
  *
  * @notapi
  */
-void uart_lld_start_receive(UARTDriver *uartp, uint8_t n, void *rxbuf) {
+void uart_lld_start_receive(UARTDriver *uartp, size_t n, void *rxbuf) {
   NRF_UARTE_Type *u=uartp->uart;
+
+  osalDbgCheck(n <= UARTE_RXD_MAXCNT_MAXCNT_Msk);
 
   /* Stopping previous activity (idle state).*/
   u->TASKS_STOPRX = 1;
@@ -515,6 +514,9 @@ void uart_lld_start_receive(UARTDriver *uartp, uint8_t n, void *rxbuf) {
   (void)u->EVENTS_ERROR;
   (void)u->EVENTS_RXTO;
 #endif
+
+  /* Disabled in the idle state if there is no rxchar callback.*/
+  u->INTENSET = UARTE_INTENSET_ENDRX_Msk;
 
   /* Starting transfer.*/
   u->TASKS_STARTRX = 1;

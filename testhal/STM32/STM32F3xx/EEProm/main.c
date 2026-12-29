@@ -25,6 +25,8 @@
 
 static const SPIConfig EEPROM_SPIDCONFIG = {
   false,
+  false,
+  NULL,
   NULL,
   GPIOA,
   12,

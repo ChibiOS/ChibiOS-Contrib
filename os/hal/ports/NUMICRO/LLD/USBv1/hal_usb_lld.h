@@ -28,6 +28,13 @@
 
 #if HAL_USE_USB || defined(__DOXYGEN__)
 
+/**
+ * @brief   Enables the NUC123xxxANx USB workaround.
+ */
+#if !defined(NUC123_USB_WORKAROUND) || defined(__DOXYGEN__)
+#define NUC123_USB_WORKAROUND FALSE
+#endif
+
 /*===========================================================================*/
 /* Driver constants.                                                         */
 /*===========================================================================*/

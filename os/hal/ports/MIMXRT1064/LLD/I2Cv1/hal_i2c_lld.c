@@ -207,7 +207,8 @@ msg_t i2c_lld_master_transmit_timeout(I2CDriver *i2cp, i2caddr_t addr,
   lpi2c_master_transfer_t xfer;
   status_t ret;
 
-  xfer.flags          = kLPI2C_TransferDefaultFlag;
+  xfer.flags          = (rxbytes > 0U) ? kLPI2C_TransferNoStopFlag :
+                                         kLPI2C_TransferDefaultFlag;
   xfer.slaveAddress   = addr;
   xfer.direction      = kLPI2C_Write;
   xfer.subaddress     = 0;
@@ -216,6 +217,13 @@ msg_t i2c_lld_master_transmit_timeout(I2CDriver *i2cp, i2caddr_t addr,
   xfer.dataSize       = txbytes;
 
   ret = LPI2C_MasterTransferBlocking(i2cp->i2c.lpi2c_p, &xfer);
+  if ((ret == kStatus_Success) && (rxbytes > 0U)) {
+    xfer.flags     = kLPI2C_TransferRepeatedStartFlag;
+    xfer.direction = kLPI2C_Read;
+    xfer.data      = rxbuf;
+    xfer.dataSize  = rxbytes;
+    ret = LPI2C_MasterTransferBlocking(i2cp->i2c.lpi2c_p, &xfer);
+  }
   if (ret != kStatus_Success) {
     return MSG_RESET;
   }

@@ -110,7 +110,7 @@
 /** @} */
 
 /**
- * @brief   ADC usbed DMAC channel setting.
+ * @brief   ADC used DMAC channel setting.
  */
 #if !defined(WB32_ADC_ADC1_DMA_STREAM) || defined(__DOXYGEN__)
 #define WB32_ADC_ADC1_DMA_STREAM           WB32_DMA_STREAM_ID(1, 0)
@@ -118,7 +118,7 @@
 /** @} */
 
 /**
- * @brief   ADC usbed DMAC channel priority setting.
+ * @brief   ADC used DMAC channel priority setting.
  */
 #if !defined(WB32_ADC_ADC1_DMA_PRIORITY) || defined(__DOXYGEN__)
 #define WB32_ADC_ADC1_DMA_PRIORITY         2
@@ -177,14 +177,14 @@ typedef enum {
   /* Pointer to associated DMA channel.*/                                   \
   const wb32_dma_stream_t   *dmastp;                                        \
   /* DMA mode bit mask.*/                                                   \
-  uint32_t                  dmamode                                         \
+  uint32_t                  dmamode;                                        \
 
 /**
  * @brief   Low level fields of the ADC configuration structure.
  */
 #define adc_lld_config_fields                                               \
   /* Dummy configuration, it is not needed.*/                               \
-  uint32_t                  dummy
+  uint32_t                  dummy;
 
 /**
  * @brief   Low level fields of the ADC configuration structure.
@@ -215,7 +215,7 @@ typedef enum {
   uint32_t                  sqr2;                                           \
   /* ADC SQR3 register initialization data.                                 \
      NOTE: Conversion group sequence 1...6.*/                               \
-  uint32_t                  sqr3
+  uint32_t                  sqr3;
 
 /**
  * @name    Sequences building helper macros

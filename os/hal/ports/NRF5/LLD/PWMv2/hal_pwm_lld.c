@@ -29,7 +29,6 @@
 /*===========================================================================*/
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
-uint16_t pwm_seq[PWM_CHANNELS];
 
 /*===========================================================================*/
 /* Driver exported variables.                                                */
@@ -201,13 +200,13 @@ void pwm_lld_start(PWMDriver *pwmp) {
   pwmp->pwm->DECODER   = (PWM_DECODER_LOAD_Individual << PWM_DECODER_LOAD_Pos) |
                          (PWM_DECODER_MODE_RefreshCount << PWM_DECODER_MODE_Pos);
 
-  pwmp->pwm->SEQ[0].PTR  = ((uint32_t)(pwm_seq) << PWM_SEQ_PTR_PTR_Pos);
-  pwmp->pwm->SEQ[0].CNT  = ((sizeof(pwm_seq) / sizeof(uint16_t)) << PWM_SEQ_CNT_CNT_Pos);
+  pwmp->pwm->SEQ[0].PTR  = ((uint32_t)(pwmp->seq) << PWM_SEQ_PTR_PTR_Pos);
+  pwmp->pwm->SEQ[0].CNT  = ((sizeof(pwmp->seq) / sizeof(uint16_t)) << PWM_SEQ_CNT_CNT_Pos);
   pwmp->pwm->SEQ[0].REFRESH = 0;
   pwmp->pwm->SEQ[0].ENDDELAY = 0;
 
-  pwmp->pwm->SEQ[1].PTR  = ((uint32_t)(pwm_seq) << PWM_SEQ_PTR_PTR_Pos);
-  pwmp->pwm->SEQ[1].CNT  = ((sizeof(pwm_seq) / sizeof(uint16_t)) << PWM_SEQ_CNT_CNT_Pos);
+  pwmp->pwm->SEQ[1].PTR  = ((uint32_t)(pwmp->seq) << PWM_SEQ_PTR_PTR_Pos);
+  pwmp->pwm->SEQ[1].CNT  = ((sizeof(pwmp->seq) / sizeof(uint16_t)) << PWM_SEQ_CNT_CNT_Pos);
   pwmp->pwm->SEQ[1].REFRESH = 0;
   pwmp->pwm->SEQ[1].ENDDELAY = 0;
 
@@ -269,14 +268,17 @@ void pwm_lld_enable_channel(PWMDriver *pwmp,
                             pwmcnt_t width) {
   const PWMChannelConfig *cfg_channel = &pwmp->config->channels[channel];
   
-  /* Deal with corner case: 0% and 100% */
-  if ((width <= 0) || (width >= pwmp->period)) {
-	pwm_seq[channel] = pwmp->period & PWM_COUNTERTOP_COUNTERTOP_Msk;
-	if (cfg_channel->mode == PWM_OUTPUT_ACTIVE_LOW) pwm_seq[channel] |= 0x8000;
+  if (width > pwmp->period)
+    width = pwmp->period;
+
+  /* Deal with corner case: 0% */
+  if (width == 0) {
+	pwmp->seq[channel] = pwmp->period & PWM_COUNTERTOP_COUNTERTOP_Msk;
+	if (cfg_channel->mode == PWM_OUTPUT_ACTIVE_LOW) pwmp->seq[channel] |= 0x8000;
   /* Really doing PWM */
   } else {
-    pwm_seq[channel] = width & PWM_COUNTERTOP_COUNTERTOP_Msk;
-    if (cfg_channel->mode == PWM_OUTPUT_ACTIVE_HIGH) pwm_seq[channel] |= 0x8000;
+    pwmp->seq[channel] = width & PWM_COUNTERTOP_COUNTERTOP_Msk;
+    if (cfg_channel->mode == PWM_OUTPUT_ACTIVE_HIGH) pwmp->seq[channel] |= 0x8000;
   }
 
   pwmp->pwm->EVENTS_STOPPED = 0;
@@ -300,8 +302,8 @@ void pwm_lld_enable_channel(PWMDriver *pwmp,
 void pwm_lld_disable_channel(PWMDriver *pwmp, pwmchannel_t channel) {
   const PWMChannelConfig *cfg_channel = &pwmp->config->channels[channel];
 
-  pwm_seq[channel] = pwmp->period & PWM_COUNTERTOP_COUNTERTOP_Msk;
-  if (cfg_channel->mode == PWM_OUTPUT_ACTIVE_LOW) pwm_seq[channel] |= 0x8000;
+  pwmp->seq[channel] = pwmp->period & PWM_COUNTERTOP_COUNTERTOP_Msk;
+  if (cfg_channel->mode == PWM_OUTPUT_ACTIVE_LOW) pwmp->seq[channel] |= 0x8000;
 
   pwmp->pwm->EVENTS_STOPPED = 0;
   (void)pwmp->pwm->EVENTS_STOPPED;
@@ -380,6 +382,8 @@ void pwm_lld_disable_periodic_notification(PWMDriver *pwmp) {
  */
 void pwm_lld_enable_channel_notification(PWMDriver *pwmp,
                                          pwmchannel_t channel) {
+  (void)pwmp;
+  (void)channel;
 }
 
 /**
@@ -395,6 +399,8 @@ void pwm_lld_enable_channel_notification(PWMDriver *pwmp,
  */
 void pwm_lld_disable_channel_notification(PWMDriver *pwmp,
 					  pwmchannel_t channel) {
+  (void)pwmp;
+  (void)channel;
 }
 
 #endif /* HAL_USE_PWM */

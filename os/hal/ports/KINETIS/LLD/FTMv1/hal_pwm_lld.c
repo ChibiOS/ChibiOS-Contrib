@@ -248,6 +248,10 @@ void pwm_lld_stop(PWMDriver *pwmp) {
 
   /* If in ready state then disables the PWM clock.*/
   if (pwmp->state == PWM_READY) {
+    /* Disable FTM counter, it needs the clock.*/
+    pwmp->ftm->SC = 0;
+    pwmp->ftm->MOD = 0;
+
 #if KINETIS_PWM_USE_FTM0
     if (&PWMD1 == pwmp) {
       SIM->SCGC6 &= ~SIM_SCGC6_FTM0;
@@ -268,9 +272,6 @@ void pwm_lld_stop(PWMDriver *pwmp) {
       nvicDisableVector(FTM2_IRQn);
     }
 #endif
-    /* Disable FTM counter.*/
-    pwmp->ftm->SC = 0;
-    pwmp->ftm->MOD = 0;
   }
 }
 

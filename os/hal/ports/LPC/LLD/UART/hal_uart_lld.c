@@ -242,7 +242,7 @@ size_t uart_lld_stop_send(UARTDriver *uartp) {
  * @notapi
  */
 void uart_lld_start_receive(UARTDriver *uartp, size_t n, void *rxbuf) {
-  const uint8_t* buf = rxbuf;
+  uint8_t *buf = rxbuf;
   if (buf == NULL) {
     return;
   }

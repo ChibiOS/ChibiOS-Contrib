@@ -21,16 +21,16 @@
 static adcsample_t samples1[ADC_GRP1_NUM_CHANNELS * ADC_GRP1_BUF_DEPTH];
 static virtual_timer_t vt;
 
-static void ledoff(void *p) {
+static void ledoff(virtual_timer_t *vtp, void *p) {
 
+  (void)vtp;
   (void)p;
   palClearPad(TEENSY_PIN13_IOPORT, TEENSY_PIN13);
 }
 
-static void adc_end_cb(ADCDriver *adcp, adcsample_t *buffer, size_t n) {
+static void adc_end_cb(ADCDriver *adcp) {
 
-  (void)adcp;
-  (void)n;
+  const adcsample_t *buffer = adcp->samples;
 
   /*
    * The bandgap value represents the ADC reading for 1.0V

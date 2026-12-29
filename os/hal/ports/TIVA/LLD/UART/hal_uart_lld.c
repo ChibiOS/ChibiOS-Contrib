@@ -219,6 +219,10 @@ static void uart_serve_interrupt(UARTDriver *uartp)
   uint32_t dmachis = HWREG(UDMA_CHIS);
   uint32_t mis = HWREG(uartp->uart + UART_O_MIS);
 
+  /* Acknowledge the served sources.*/
+  HWREG(uartp->uart + UART_O_ICR) = mis;
+  HWREG(UDMA_CHIS) = dmachis & ((1U << uartp->dmarxnr) | (1U << uartp->dmatxnr));
+
   if (mis & UART_MIS_TXMIS) {
     /* End of transfer */
     _uart_tx2_isr_code(uartp);
@@ -434,11 +438,11 @@ void uart_lld_init(void)
 #endif
 #if TIVA_UART_USE_UART2
   uartObjectInit(&UARTD3);
-  UARTD2.uart    = UART2_BASE;
-  UARTD2.dmarxnr = TIVA_UART_UART2_RX_UDMA_CHANNEL;
-  UARTD2.dmatxnr = TIVA_UART_UART2_TX_UDMA_CHANNEL;
-  UARTD2.rxchnmap = TIVA_UART_UART2_RX_UDMA_MAPPING;
-  UARTD2.txchnmap = TIVA_UART_UART2_TX_UDMA_MAPPING;
+  UARTD3.uart    = UART2_BASE;
+  UARTD3.dmarxnr = TIVA_UART_UART2_RX_UDMA_CHANNEL;
+  UARTD3.dmatxnr = TIVA_UART_UART2_TX_UDMA_CHANNEL;
+  UARTD3.rxchnmap = TIVA_UART_UART2_RX_UDMA_MAPPING;
+  UARTD3.txchnmap = TIVA_UART_UART2_TX_UDMA_MAPPING;
 #endif
 #if TIVA_UART_USE_UART3
   uartObjectInit(&UARTD4);
@@ -623,8 +627,8 @@ void uart_lld_start(UARTDriver *uartp) {
 
     uartp->rxbuf = 0;
 
-    HWREG(UDMA_CHMAP0 + (uartp->dmarxnr / 8) * 4) |= (uartp->rxchnmap << (uartp->dmarxnr % 8));
-    HWREG(UDMA_CHMAP0 + (uartp->dmatxnr / 8) * 4) |= (uartp->txchnmap << (uartp->dmatxnr % 8));
+    dmaChannelMap(uartp->dmarxnr, uartp->rxchnmap);
+    dmaChannelMap(uartp->dmatxnr, uartp->txchnmap);
   }
 
   uartp->rxstate = UART_RX_IDLE;
@@ -753,7 +757,7 @@ size_t uart_lld_stop_send(UARTDriver *uartp)
 
   dmaChannelDisable(uartp->dmatxnr);
 
-  left = ((primary[uartp->dmatxnr].chctl & UDMA_CHCTL_XFERSIZE_M) + 1) >> 4;
+  left = ((primary[uartp->dmatxnr].chctl & UDMA_CHCTL_XFERSIZE_M) >> 4) + 1;
 
   return left;
 }
@@ -812,9 +816,9 @@ size_t uart_lld_stop_receive(UARTDriver *uartp)
   tiva_udma_table_entry_t *primary = udmaControlTable.primary;
   uint16_t left;
 
-  dmaChannelDisable(uartp->dmatxnr);
+  dmaChannelDisable(uartp->dmarxnr);
 
-  left = ((primary[uartp->dmatxnr].chctl & UDMA_CHCTL_XFERSIZE_M) + 1) >> 4;
+  left = ((primary[uartp->dmarxnr].chctl & UDMA_CHCTL_XFERSIZE_M) >> 4) + 1;
 
   uart_enter_rx_idle_loop(uartp);
 

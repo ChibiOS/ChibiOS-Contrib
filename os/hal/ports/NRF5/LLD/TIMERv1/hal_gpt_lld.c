@@ -430,9 +430,12 @@ void gpt_lld_polled_delay(GPTDriver *gptp, gptcnt_t interval) {
   tim->INTENCLR = (1UL << gptp->cc_int) << TIMER_INTENSET_COMPARE0_Pos;
   tim->TASKS_CLEAR = 1;
   tim->CC[gptp->cc_int] = (uint32_t)(interval - 1);  /* Time constant.        */
+  tim->EVENTS_COMPARE[gptp->cc_int] = 0;
   tim->TASKS_START = 1;
-  while (!(tim->INTENSET & (TIMER_INTENSET_COMPARE0_Msk << gptp->cc_int)))
+  while (tim->EVENTS_COMPARE[gptp->cc_int] == 0)
     ;
+  tim->TASKS_STOP = 1;
+  tim->EVENTS_COMPARE[gptp->cc_int] = 0;
   tim->INTENSET = TIMER_INTENSET_COMPARE0_Msk << gptp->cc_int;
 }
 

@@ -370,6 +370,21 @@ typedef uint8_t iopadid_t;
  * @notapi
  */
 #define pal_lld_toggleport(port, bits) ((port)->PORT_OUTTGL = bits)
+/**
+ * @brief   Reads a group of bits.
+ * @note    The @ref PAL provides a default software implementation of this
+ *          functionality, implement this function if can optimize it by using
+ *          special hardware functionalities or special coding.
+ *
+ * @param[in] port      port identifier
+ * @param[in] mask      group mask
+ * @param[in] offset    group bit offset within the port
+ * @return              The group logical states.
+ *
+ * @notapi
+ */
+#define pal_lld_readgroup(port, mask, offset) \
+  (((port)->PORT_IN >> (offset)) & (mask))
 
 #define pal_lld_writegroup(port, mask, offset, bits) \
   _pal_lld_writegroup(port, mask, offset, bits)
@@ -388,7 +403,7 @@ typedef uint8_t iopadid_t;
  * @notapi
  */
 #define pal_lld_setgroupmode(port, mask, offset, mode) \
-  _pal_lld_setgroupmode(port, mask << offset, mode)
+  _pal_lld_setgroupmode(port, (mask) << (offset), mode)
 /**
  * @brief   Sets a pad logical state to @p PAL_HIGH.
  * @note    The @ref PAL provides a default software implementation of this

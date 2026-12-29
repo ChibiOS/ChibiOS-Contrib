@@ -72,38 +72,23 @@
  * @note    The default action for DMA errors is a system halt because DMA
  *          error can only happen because programming errors.
  */
-#if !defined(STM32_FSMC_DMA_ERROR_HOOK) || defined(__DOXYGEN__)
-#define STM32_FSMC_DMA_ERROR_HOOK(nandp)  osalSysHalt("DMA failure")
+#if !defined(STM32_NAND_DMA_ERROR_HOOK) || defined(__DOXYGEN__)
+#define STM32_NAND_DMA_ERROR_HOOK(nandp)  osalSysHalt("DMA failure")
 #endif
 
 /**
- * @brief   NAND interrupt enable switch.
- * @details If set to @p TRUE the support for internal FSMC interrupt included.
- */
-#if !defined(STM32_FSMC_NAND_USE_INT) || defined(__DOXYGEN__)
-#define STM32_FSMC_NAND_USE_INT                FALSE
-#endif
-
-/**
-* @brief   NAND1 DMA priority (0..3|lowest..highest).
+* @brief   NAND DMA priority (0..3|lowest..highest).
 */
-#if !defined(STM32_FSMC_NAND1_DMA_PRIORITY) || defined(__DOXYGEN__)
-#define STM32_FSMC_NAND1_DMA_PRIORITY     0
-#endif
-
-/**
-* @brief   NAND2 DMA priority (0..3|lowest..highest).
-*/
-#if !defined(STM32_FSMC_NAND2_DMA_PRIORITY) || defined(__DOXYGEN__)
-#define STM32_FSMC_NAND2_DMA_PRIORITY     0
+#if !defined(STM32_NAND_DMA_PRIORITY) || defined(__DOXYGEN__)
+#define STM32_NAND_DMA_PRIORITY           0
 #endif
 
 /**
  * @brief   DMA stream used for NAND operations.
  * @note    This option is only available on platforms with enhanced DMA.
  */
-#if !defined(STM32_FSMC_DMA_STREAM) || defined(__DOXYGEN__)
-#define STM32_FSMC_DMA_STREAM             STM32_DMA_STREAM_ID(2, 6)
+#if !defined(STM32_NAND_DMA_STREAM) || defined(__DOXYGEN__)
+#define STM32_NAND_DMA_STREAM             STM32_DMA_STREAM_ID(2, 6)
 #endif
 
 /** @} */

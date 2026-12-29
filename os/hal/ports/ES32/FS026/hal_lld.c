@@ -92,6 +92,7 @@ const md_rcu_init_typedef rcu_initStruct =    /**< RCU init structure */
     (RCU_CON_HRCON | RCU_CON_HRC48ON_MSK),
 #endif
 #endif
+    0
 };
 
 /**

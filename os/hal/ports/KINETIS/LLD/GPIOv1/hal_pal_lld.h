@@ -315,7 +315,8 @@ typedef struct {
  *
  * @notapi
  */
-#define pal_lld_readgroup(port, mask, offset) 0
+#define pal_lld_readgroup(port, mask, offset) \
+          (((port)->PDIR >> (offset)) & (mask))
 
 /**
  * @brief   Writes a group of bits.
@@ -331,7 +332,9 @@ typedef struct {
  *
  * @notapi
  */
-#define pal_lld_writegroup(port, mask, offset, bits) (void)bits
+#define pal_lld_writegroup(port, mask, offset, bits) \
+          (port)->PDOR = ((port)->PDOR & ~((uint32_t)(mask) << (offset))) | \
+                         ((uint32_t)((bits) & (mask)) << (offset))
 
 /**
  * @brief   Pads group mode setup.

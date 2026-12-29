@@ -181,7 +181,7 @@ void i2c_lld_start(I2CDriver* i2cp) {
                    0);
       sam_gclk_mux(SAM_SERCOM2_GCLK_SRC_ID, GCLK_CLKCTRL_ID_SERCOM2_CORE_Val,
                    1);
-      nvicEnableVector(SERCOM2_IRQn, SAM_SERCOM1_IRQ_PRIORITY);
+      nvicEnableVector(SERCOM2_IRQn, SAM_SERCOM2_IRQ_PRIORITY);
     }
 #endif
 
@@ -223,9 +223,10 @@ void i2c_lld_start(I2CDriver* i2cp) {
     /* Enable smart mode */
     dp->SERCOM_CTRLB = SERCOM_I2CM_CTRLB_SMEN_Msk;
     uint32_t baud_val = 0;
-    osalDbgAssert(
-        sam_i2c_cal_baud(i2cp->clock, i2cp->config->i2cSpeed, &baud_val),
-        "unable to calculate baud");
+    bool baud_ok =
+        sam_i2c_cal_baud(i2cp->clock, i2cp->config->i2cSpeed, &baud_val);
+    osalDbgAssert(baud_ok, "unable to calculate baud");
+    (void)baud_ok;
     dp->SERCOM_BAUD = baud_val;
     dp->SERCOM_CTRLA = SERCOM_I2CM_CTRLA_MODE_I2C_MASTER |
                        (i2cp->config->ctrla & ~SERCOM_I2C_CTRLA_FORBIDDEN) |

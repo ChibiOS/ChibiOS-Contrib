@@ -32,6 +32,7 @@
  */
 
 #include "hal.h"
+#include "stm32_tim_vectors.h"
 
 #if HAL_USE_TIMCAP || defined(__DOXYGEN__)
 
@@ -577,7 +578,7 @@ void timcap_lld_start(TIMCAPDriver *timcapp) {
       rccEnableTIM9(FALSE);
       rccResetTIM9();
       nvicEnableVector(STM32_TIM9_NUMBER, STM32_TIMCAP_TIM9_IRQ_PRIORITY);
-      timcapp->clock = STM32_TIMCLK1;
+      timcapp->clock = STM32_TIMCLK2;
     }
 #endif
   }

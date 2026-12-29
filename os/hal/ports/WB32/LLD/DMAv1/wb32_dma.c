@@ -55,30 +55,30 @@
 /*===========================================================================*/
 
 /*
- * Default ISR collision masks.
+ * Default ISR collision masks, all the channels of a DMAC share one vector.
  */
 #if !defined(WB32_DMAC1_CH0_CMASK)
-#define WB32_DMAC1_CH0_CMASK (1U << 0U)
+#define WB32_DMAC1_CH0_CMASK WB32_DMA1_STREAMS_MASK
 #endif
 
 #if !defined(WB32_DMAC1_CH1_CMASK)
-#define WB32_DMAC1_CH1_CMASK (1U << 1U)
+#define WB32_DMAC1_CH1_CMASK WB32_DMA1_STREAMS_MASK
 #endif
 
 #if !defined(WB32_DMAC1_CH2_CMASK)
-#define WB32_DMAC1_CH2_CMASK (1U << 2U)
+#define WB32_DMAC1_CH2_CMASK WB32_DMA1_STREAMS_MASK
 #endif
 
 #if !defined(WB32_DMAC2_CH0_CMASK)
-#define WB32_DMAC2_CH0_CMASK (1U << (WB32_DMAC1_NUM_CHANNELS + 0U))
+#define WB32_DMAC2_CH0_CMASK WB32_DMA2_STREAMS_MASK
 #endif
 
 #if !defined(WB32_DMAC2_CH1_CMASK)
-#define WB32_DMAC2_CH1_CMASK (1U << (WB32_DMAC1_NUM_CHANNELS + 1U))
+#define WB32_DMAC2_CH1_CMASK WB32_DMA2_STREAMS_MASK
 #endif
 
 #if !defined(WB32_DMAC2_CH2_CMASK)
-#define WB32_DMAC2_CH2_CMASK (1U << (WB32_DMAC1_NUM_CHANNELS + 2U))
+#define WB32_DMAC2_CH2_CMASK WB32_DMA2_STREAMS_MASK
 #endif
 
 /**
@@ -188,11 +188,11 @@ OSAL_IRQ_HANDLER(WB32_DMAC2_IRQ_VECTOR) {
   dmaServeInterrupt(WB32_DMA2_STREAM1);
 #endif
 
-#if WB32_DMAC2_NUM_CHANNELS > 0
+#if WB32_DMAC2_NUM_CHANNELS > 1
   dmaServeInterrupt(WB32_DMA2_STREAM2);
 #endif
 
-#if WB32_DMAC2_NUM_CHANNELS > 0
+#if WB32_DMAC2_NUM_CHANNELS > 2
   dmaServeInterrupt(WB32_DMA2_STREAM3);
 #endif
 
@@ -215,7 +215,7 @@ void dmaInit(void) {
   dma.allocated_mask = 0U;
   dma.isr_mask = 0U;
 
-#if WB32_DMAC2_NUM_CHANNELS > 0
+#if WB32_DMAC1_NUM_CHANNELS > 0
   rccResetDMAC1();
 #endif
 #if WB32_DMAC2_NUM_CHANNELS > 0
@@ -280,15 +280,19 @@ const wb32_dma_stream_t *dmaStreamAllocI(uint32_t id,
       if ((WB32_DMA1_STREAMS_MASK & mask) != 0U) {
         /* Enable DMAC1 clock */
         rccEnableDMAC1();
-        /* DMAC1 DeInit  */
-        rccResetDMAC1();
+        /* Reset only when no other stream is in use.*/
+        if ((dma.allocated_mask & WB32_DMA1_STREAMS_MASK & ~mask) == 0U) {
+          rccResetDMAC1();
+        }
       }
 #if WB32_DMAC2_NUM_CHANNELS > 0
       if ((WB32_DMA2_STREAMS_MASK & mask) != 0U) {
         /* Enable DMAC2 clock */
         rccEnableDMAC2();
-        /* DMAC2 DeInit */
-        rccResetDMAC2();
+        /* Reset only when no other stream is in use.*/
+        if ((dma.allocated_mask & WB32_DMA2_STREAMS_MASK & ~mask) == 0U) {
+          rccResetDMAC2();
+        }
       }
 #endif
 

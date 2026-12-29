@@ -49,7 +49,7 @@
 #define LTDC_EF_PIXCLK_INVERT   (1 << 28)   /**< Inverted pixel clock.*/
 #define LTDC_EF_DATAEN_HIGH     (1 << 29)   /**< Active-high data enable.*/
 #define LTDC_EF_VSYNC_HIGH      (1 << 30)   /**< Active-high vsync.*/
-#define LTDC_EF_HSYNC_HIGH      (1 << 31)   /**< Active-high hsync.*/
+#define LTDC_EF_HSYNC_HIGH      (1U << 31)  /**< Active-high hsync.*/
 
 #define LTDC_EF_MASK \
   (LTDC_EF_ENABLE | LTDC_EF_DITHER | LTDC_EF_PIXCLK_INVERT | \
@@ -411,7 +411,7 @@ typedef struct ltdc_frame_t {
 /**
  * @brief   LTDC configuration flags.
  */
-typedef uint8_t ltdc_flags_t;
+typedef uint32_t ltdc_flags_t;
 
 /**
  * @brief   LTDC startup layer configuration.

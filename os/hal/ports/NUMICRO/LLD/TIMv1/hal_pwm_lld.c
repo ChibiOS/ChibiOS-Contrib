@@ -105,7 +105,7 @@ static void pwm_lld_serve_interrupt(PWMDriver *pwmp) {
       pwmp->config->callback(pwmp);
     }
     if (!pwmIsChannelEnabledI(pwmp, 0)) {
-      poe_clr_msk |= PWM_POE_PWM1_Msk;
+      poe_clr_msk |= PWM_POE_PWM0_Msk;
       pier_clr_msk |= PWM_PIER_PWMDIE0_Msk;
     }
   }
@@ -422,12 +422,10 @@ void pwm_lld_disable_channel_notification(PWMDriver *  pwmp,
 
 void _pwm_lld_change_period(PWMDriver *pwmp, pwmcnt_t period) {
   (void)pwmp;
-  osalSysLock();
   PWMA_CHANNELS[0].CNR = period - 1;
   PWMA_CHANNELS[1].CNR = period - 1;
   PWMA_CHANNELS[2].CNR = period - 1;
   PWMA_CHANNELS[3].CNR = period - 1;
-  osalSysUnlock();
 }
 
 #endif /* HAL_USE_PWM */

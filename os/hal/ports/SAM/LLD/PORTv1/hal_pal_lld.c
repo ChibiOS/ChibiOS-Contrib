@@ -255,7 +255,7 @@ void _pal_lld_writegroup(ioportid_t port, ioportmask_t mask, uint32_t offset,
                          uint32_t bits) {
   uint32_t out = ((uint32_t)(bits) & (uint32_t)(mask)) << (offset);
   (port)->PORT_OUTSET = out;
-  (port)->PORT_OUTCLR = ~out;
+  (port)->PORT_OUTCLR = ((uint32_t)(mask) << (offset)) & ~out;
 }
 
 #if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
@@ -279,7 +279,7 @@ void _pal_lld_enablepadevent(ioportid_t port, iopadid_t pad,
   }
   uint32_t intenset = (1ul << extint);
   // if interrupt has been set, asserted as we cannot use 2 pins at the same time
-  osalDbgAssert((EIC_REGS->EIC_INTENSET & intenset) != intenset,
+  osalDbgAssert((EIC_REGS->EIC_INTENSET & intenset) == 0U,
                 "EIC Pin has been used");
   uint8_t bank = 0;
   if (extint > 7) {

@@ -464,14 +464,13 @@ msg_t i2c_lld_master_receive_timeout(I2CDriver *i2cp, i2caddr_t addr,
 
   /* Waits for the operation completion or a timeout.*/
   msg = osalThreadSuspendTimeoutS(&i2cp->thread, timeout);
-  if (msg == MSG_OK) {
-    /* Clear all I2C interrupt flags.*/
-    (void)dp->CLR_INTR;
-    /* Disable all I2C interrupt.*/
-    dp->INTR_MASK &= ~(0xFFFF);
-    /* Disable I2C.*/
-    dp->ENABLE &= ~I2C_ENABLE_ENABLE;
-  }
+
+  /* Clear all I2C interrupt flags.*/
+  (void)dp->CLR_INTR;
+  /* Disable all I2C interrupt.*/
+  dp->INTR_MASK &= ~(0xFFFF);
+  /* Disable I2C.*/
+  dp->ENABLE &= ~I2C_ENABLE_ENABLE;
 
   return msg;
 }
