@@ -88,7 +88,7 @@
 #define PAL_TIVA_AMSEL_DISABLE      (0 << 10)
 #define PAL_TIVA_AMSEL_ENABLE       (1 << 10)
 
-#define PAL_TIVA_PCTL_MASK          (7 << 11)
+#define PAL_TIVA_PCTL_MASK          (0xF << 11)
 #define PAL_TIVA_PCTL(n)            ((n) << 11)
 
 /**
@@ -935,7 +935,7 @@ typedef uint32_t iopadid_t;
  *
  * @notapi
  */
-#define pal_lld_setport(port, bits) (HWREG((port) + (GPIO_O_DATA + (bits << 2))) = 0xFF)
+#define pal_lld_setport(port, bits) (HWREG((port) + (GPIO_O_DATA + ((bits) << 2))) = 0xFF)
 
 /**
  * @brief   Clears a bits mask on a I/O port.
@@ -948,7 +948,7 @@ typedef uint32_t iopadid_t;
  *
  * @notapi
  */
-#define pal_lld_clearport(port, bits) (HWREG((port) + (GPIO_O_DATA + (bits << 2))) = 0)
+#define pal_lld_clearport(port, bits) (HWREG((port) + (GPIO_O_DATA + ((bits) << 2))) = 0)
 
 /**
  * @brief   Reads a group of bits.
@@ -964,7 +964,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_readgroup(port, mask, offset)   \
-  (HWREG((port) + (GPIO_O_DATA + (((mask) << (offset)) << 2))))
+  (HWREG((port) + (GPIO_O_DATA + (((mask) << (offset)) << 2))) >> (offset))
 
 /**
  * @brief   Writes a group of bits.
@@ -981,7 +981,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_writegroup(port, mask, offset, bits)    \
-  (HWREG((port) + (GPIO_O_DATA + (((mask) << (offset)) << 2))) = (bits))
+  (HWREG((port) + (GPIO_O_DATA + (((mask) << (offset)) << 2))) = (bits) << (offset))
 
 /**
  * @brief   Pads group mode setup.
@@ -997,7 +997,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_setgroupmode(port, mask, offset, mode)                      \
-  _pal_lld_setgroupmode(port, mask << offset, mode)
+  _pal_lld_setgroupmode(port, (mask) << (offset), mode)
 
 /**
  * @brief   Reads a logical state from an I/O pad.
@@ -1013,7 +1013,8 @@ typedef uint32_t iopadid_t;
  *
  * @notapi
  */
-#define pal_lld_readpad(port, pad) (HWREG((port) + (GPIO_O_DATA + ((1 << (pad)) << 2))))
+#define pal_lld_readpad(port, pad)  \
+  (HWREG((port) + (GPIO_O_DATA + ((1 << (pad)) << 2))) >> (pad))
 
 /**
  * @brief   Writes a logical state on an output pad.
@@ -1031,7 +1032,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_writepad(port, pad, bit)    \
-  (HWREG((port) + (GPIO_O_DATA + ((1 << (pad)) << 2))) = 1 << (bit))
+  (HWREG((port) + (GPIO_O_DATA + ((1 << (pad)) << 2))) = ((bit) & 1U) << (pad))
 
 /**
  * @brief   Sets a pad logical state to @p PAL_HIGH.
@@ -1095,7 +1096,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_get_pad_event(port, pad)                                    \
-  &_pal_events[((((((uint32_t)port - (uint32_t)GPIOA) >> 12) & 0x1FU) * 8) + pad)];
+  &_pal_events[((((((uint32_t)port - (uint32_t)GPIOA) >> 12) & 0x1FU) * 8) + pad)]
 
 /**
  * @brief   Returns a PAL event structure associated to a line.
@@ -1113,7 +1114,9 @@ typedef uint32_t iopadid_t;
 
 #if !defined(__DOXYGEN__)
 extern const PALConfig pal_default_config;
+#if PAL_USE_CALLBACKS || PAL_USE_WAIT
 extern palevent_t _pal_events[TIVA_GPIO_PINS];
+#endif
 #endif
 
 #ifdef __cplusplus

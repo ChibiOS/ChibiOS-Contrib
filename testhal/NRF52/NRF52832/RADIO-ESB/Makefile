@@ -104,10 +104,10 @@ LDSCRIPT= $(STARTUPLD_CONTRIB)/NRF52832.ld
 # setting.
 CSRC = $(ALLCSRC) \
        $(TESTSRC) \
-       $(CHIBIOS)/os/various/syscalls.c \
+       $(CHIBIOS)/os/various/newlib_bindings/syscalls.c \
        $(CHIBIOS)/os/hal/lib/streams/memstreams.c \
        $(CHIBIOS)/os/hal/lib/streams/chprintf.c \
-       nrf52_radio.c \
+       $(CHIBIOS_CONTRIB)/os/various/devices_lib/rf/nrf52_radio.c \
        main.c
 
 # C++ sources that can be compiled in ARM or THUMB mode depending on the global
@@ -139,6 +139,7 @@ ASMSRC = $(ALLASMSRC)
 ASMXSRC = $(ALLXASMSRC)
 
 INCDIR = $(ALLINC) $(TESTINC) \
+	 $(CHIBIOS_CONTRIB)/os/various/devices_lib/rf \
 	 $(CHIBIOS)/os/hal/lib/streams \
          $(TESTHAL)
 

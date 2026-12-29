@@ -354,6 +354,8 @@ void sd_lld_start(SerialDriver *sdp, const SerialConfig *config) {
 #if MIMXRT1062_SERIAL_USE_UART1
     if (sdp == &SD2) {
       LPUART_Init(LPUART2, &uconfig, UartSrcFreq());
+      nvicEnableVector(LPUART2_IRQn, MIMXRT1062_SERIAL_UART1_PRIORITY);
+      LPUART_EnableInterrupts(LPUART2, kLPUART_RxDataRegFullInterruptEnable);
     }
 #endif /* MIMXRT1062_SERIAL_USE_UART1 */
 
@@ -361,24 +363,32 @@ void sd_lld_start(SerialDriver *sdp, const SerialConfig *config) {
     if (sdp == &SD3) {
       LPUART_Init(LPUART3, &uconfig, UartSrcFreq());
       IOMUXC->SW_MUX_CTL_PAD[kIOMUXC_SW_MUX_CTL_PAD_GPIO_AD_B1_06] = 2; // Arduino pin 17
+      nvicEnableVector(LPUART3_IRQn, MIMXRT1062_SERIAL_UART2_PRIORITY);
+      LPUART_EnableInterrupts(LPUART3, kLPUART_RxDataRegFullInterruptEnable);
     }
 #endif /* MIMXRT1062_SERIAL_USE_UART2 */
 
 #if MIMXRT1062_SERIAL_USE_UART3
     if (sdp == &SD4) {
       LPUART_Init(LPUART4, &uconfig, UartSrcFreq());
+      nvicEnableVector(LPUART4_IRQn, MIMXRT1062_SERIAL_UART3_PRIORITY);
+      LPUART_EnableInterrupts(LPUART4, kLPUART_RxDataRegFullInterruptEnable);
     }
 #endif /* MIMXRT1062_SERIAL_USE_UART3 */
 
 #if MIMXRT1062_SERIAL_USE_UART4
     if (sdp == &SD5) {
-      LPUART_Init(LPUART4, &uconfig, UartSrcFreq());
+      LPUART_Init(LPUART5, &uconfig, UartSrcFreq());
+      nvicEnableVector(LPUART5_IRQn, MIMXRT1062_SERIAL_UART4_PRIORITY);
+      LPUART_EnableInterrupts(LPUART5, kLPUART_RxDataRegFullInterruptEnable);
     }
 #endif /* MIMXRT1062_SERIAL_USE_UART4 */
 
 #if MIMXRT1062_SERIAL_USE_UART5
     if (sdp == &SD6) {
-      LPUART_Init(LPUART5, &uconfig, UartSrcFreq());
+      LPUART_Init(LPUART6, &uconfig, UartSrcFreq());
+      nvicEnableVector(LPUART6_IRQn, MIMXRT1062_SERIAL_UART5_PRIORITY);
+      LPUART_EnableInterrupts(LPUART6, kLPUART_RxDataRegFullInterruptEnable);
     }
 #endif /* MIMXRT1062_SERIAL_USE_UART5 */
 
@@ -409,30 +419,35 @@ void sd_lld_stop(SerialDriver *sdp) {
 
 #if MIMXRT1062_SERIAL_USE_UART1
     if (sdp == &SD2) {
+      nvicDisableVector(LPUART2_IRQn);
       LPUART_Deinit(LPUART2);
     }
 #endif
 
 #if MIMXRT1062_SERIAL_USE_UART2
     if (sdp == &SD3) {
+      nvicDisableVector(LPUART3_IRQn);
       LPUART_Deinit(LPUART3);
     }
 #endif
 
 #if MIMXRT1062_SERIAL_USE_UART3
     if (sdp == &SD4) {
+      nvicDisableVector(LPUART4_IRQn);
       LPUART_Deinit(LPUART4);
     }
 #endif
 
 #if MIMXRT1062_SERIAL_USE_UART4
     if (sdp == &SD5) {
+      nvicDisableVector(LPUART5_IRQn);
       LPUART_Deinit(LPUART5);
     }
 #endif
 
 #if MIMXRT1062_SERIAL_USE_UART5
     if (sdp == &SD6) {
+      nvicDisableVector(LPUART6_IRQn);
       LPUART_Deinit(LPUART6);
     }
 #endif

@@ -40,22 +40,74 @@
  * @{
  */
 /**
- * @brief   UART0 driver enable switch.
- * @details If set to @p TRUE the support for UART0 is included.
- * @note    The default is @p FALSE.
+ * @brief   UART1 driver enable switch.
  */
 #if !defined(ES32_SERIAL_USE_UART1) || defined(__DOXYGEN__)
-    #define ES32_SERIAL_USE_UART1             FALSE
+#define ES32_SERIAL_USE_UART1              FALSE
 #endif
 
-#if !defined(ES32_SERIAL_USE_UART1) || defined(__DOXYGEN__)
-    #define ES32_SERIAL_USE_UART2             FALSE
+/**
+ * @brief   UART1 interrupt priority level setting.
+ */
+#if !defined(ES32_SERIAL_UART1_PRIORITY) || defined(__DOXYGEN__)
+#define ES32_SERIAL_UART1_PRIORITY         3
+#endif
+
+/**
+ * @brief   UART2 driver enable switch.
+ */
+#if !defined(ES32_SERIAL_USE_UART2) || defined(__DOXYGEN__)
+#define ES32_SERIAL_USE_UART2              FALSE
+#endif
+
+/**
+ * @brief   UART2 interrupt priority level setting.
+ */
+#if !defined(ES32_SERIAL_UART2_PRIORITY) || defined(__DOXYGEN__)
+#define ES32_SERIAL_UART2_PRIORITY         3
+#endif
+
+/**
+ * @brief   UART3 driver enable switch.
+ */
+#if !defined(ES32_SERIAL_USE_UART3) || defined(__DOXYGEN__)
+#define ES32_SERIAL_USE_UART3              FALSE
+#endif
+
+/**
+ * @brief   UART3 interrupt priority level setting.
+ */
+#if !defined(ES32_SERIAL_UART3_PRIORITY) || defined(__DOXYGEN__)
+#define ES32_SERIAL_UART3_PRIORITY         3
+#endif
+
+/**
+ * @brief   UART4 driver enable switch.
+ */
+#if !defined(ES32_SERIAL_USE_UART4) || defined(__DOXYGEN__)
+#define ES32_SERIAL_USE_UART4              FALSE
+#endif
+
+/**
+ * @brief   UART4 interrupt priority level setting.
+ */
+#if !defined(ES32_SERIAL_UART4_PRIORITY) || defined(__DOXYGEN__)
+#define ES32_SERIAL_UART4_PRIORITY         3
 #endif
 /** @} */
 
 /*===========================================================================*/
 /* Derived constants and error checks.                                       */
 /*===========================================================================*/
+
+#if !defined(UART_IER_TFEMPTY)
+#error "serial driver not supported on this device"
+#endif
+
+#if !ES32_SERIAL_USE_UART1 && !ES32_SERIAL_USE_UART2 &&                     \
+    !ES32_SERIAL_USE_UART3 && !ES32_SERIAL_USE_UART4
+#error "SERIAL driver activated but no UART peripheral assigned"
+#endif
 
 /*===========================================================================*/
 /* Driver data structures and types.                                         */
@@ -104,16 +156,16 @@ typedef struct
 /* External declarations.                                                    */
 /*===========================================================================*/
 
-#if (ES32_SERIAL_USE_USART1 == TRUE) && !defined(__DOXYGEN__)
+#if (ES32_SERIAL_USE_UART1 == TRUE) && !defined(__DOXYGEN__)
     extern SerialDriver SD1;
 #endif
-#if (ES32_SERIAL_USE_USART2 == TRUE) && !defined(__DOXYGEN__)
+#if (ES32_SERIAL_USE_UART2 == TRUE) && !defined(__DOXYGEN__)
     extern SerialDriver SD2;
 #endif
-#if (ES32_SERIAL_USE_USART3 == TRUE) && !defined(__DOXYGEN__)
+#if (ES32_SERIAL_USE_UART3 == TRUE) && !defined(__DOXYGEN__)
     extern SerialDriver SD3;
 #endif
-#if (ES32_SERIAL_USE_USART4 == TRUE) && !defined(__DOXYGEN__)
+#if (ES32_SERIAL_USE_UART4 == TRUE) && !defined(__DOXYGEN__)
     extern SerialDriver SD4;
 #endif
 

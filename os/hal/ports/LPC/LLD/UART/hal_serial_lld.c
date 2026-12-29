@@ -57,10 +57,7 @@ static const SerialConfig default_config = {
 static void load(SerialDriver *sdp) {
   if (&SD1 == sdp) {
     if (LPC_USART->LSR & USART_LSR_THRE) {
-      msg_t b;
-      osalSysLock();
-      b = oqGetI(&sdp->oqueue);
-      osalSysUnlock();
+      msg_t b = oqGetI(&sdp->oqueue);
       if (b >= MSG_OK) {
         LPC_USART->THR = b;
       }

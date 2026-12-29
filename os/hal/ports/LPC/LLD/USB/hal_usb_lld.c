@@ -146,6 +146,10 @@ static size_t usb_packet_receive(USBDriver *usbp, usbep_t ep) {
   USBOutEndpointState *osp = usbp->epc[ep]->out_state;
   uint32_t n = (USB_EPLIST->entry[4 * ep] & EPLIST_ENTRY_NBYTES_MASK) >> EPLIST_ENTRY_NBYTES_POS;
   n = epcp->out_maxsize - n;
+  if (n > osp->rxsize) {
+    /* More data than requested, the excess is discarded.*/
+    n = osp->rxsize;
+  }
   if (osp->rxbuf != NULL && n > 0) {
     memcpy(osp->rxbuf, usbp->epn_buffer[ep * 2], n);
     osp->rxbuf += n;
@@ -161,10 +165,6 @@ static size_t usb_packet_receive(USBDriver *usbp, usbep_t ep) {
     // ReSetup for recieve
     USB_EPLIST->entry[4 * ep] |= EPLIST_ENTRY_NBYTES(epcp->out_maxsize) |
       EPLIST_ADDR(usbp->epn_buffer[ep * 2]) | EPLIST_ENTRY_ACTIVE;
-  } else {
-    if (ep != 0) {
-      USB_EPLIST->entry[4 * ep] |= EPLIST_ENTRY_STALL;
-    }
   }
 
   return n;
@@ -182,7 +182,7 @@ OSAL_IRQ_HANDLER(LPC_USB_IRQ_VECTOR) {
   USBDriver *usbp = &USBD1;
 
   uint32_t isr = (LPC_USB->INTSTAT & LPC_USB->INTEN);
-  LPC_USB->INTSTAT &= 0xFFFFFFFF; // Clear Flags
+  LPC_USB->INTSTAT = isr; // Clear the served flags
   #define devstat   (LPC_USB->DEVCMDSTAT)
 
   // SOF
@@ -477,10 +477,10 @@ void usb_lld_disable_endpoints(USBDriver *usbp) {
   while (LPC_USB->EPSKIP) {}
   for (int i = 1; i < 5; ++i) // 4 EPs needs to be disabled, EP0 can't
   {
-    USB_EPLIST->entry[i * 4] &= ~EP_STATUS_ACTIVE;
-    USB_EPLIST->entry[i * 4] |= EP_STATUS_DISABLED;
-    USB_EPLIST->entry[i * 4 + 2] &= ~EP_STATUS_ACTIVE;
-    USB_EPLIST->entry[i * 4 + 2] |= EP_STATUS_DISABLED;
+    USB_EPLIST->entry[i * 4] &= ~EPLIST_ENTRY_ACTIVE;
+    USB_EPLIST->entry[i * 4] |= EPLIST_ENTRY_DISABLE;
+    USB_EPLIST->entry[i * 4 + 2] &= ~EPLIST_ENTRY_ACTIVE;
+    USB_EPLIST->entry[i * 4 + 2] |= EPLIST_ENTRY_DISABLE;
   }
 }
 

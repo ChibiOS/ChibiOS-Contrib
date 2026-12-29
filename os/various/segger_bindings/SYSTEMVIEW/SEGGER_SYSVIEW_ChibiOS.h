@@ -210,7 +210,6 @@ void SYSVIEW_ChibiOS_Start(U32 SysFreq, U32 CPUFreq, const char *isr_description
  * accurate.
  */
 #define CH_CFG_IRQ_PROLOGUE_HOOK() {                      \
-  _dbg_check_enter_isr();                                 \
   SEGGER_SYSVIEW_RecordEnterISR();                        \
   _CH_CFG_IRQ_PROLOGUE_HOOK();                            \
 }
@@ -266,16 +265,13 @@ void SYSVIEW_ChibiOS_Start(U32 SysFreq, U32 CPUFreq, const char *isr_description
 #endif
 
 #define CH_CFG_IRQ_EPILOGUE_HOOK() {                      \
-  _dbg_check_leave_isr();                                 \
   _CH_CFG_IRQ_EPILOGUE_HOOK();                            \
   port_lock_from_isr();                                   \
-  _dbg_enter_lock();                                      \
   if (_isr_is_tail() && chSchIsPreemptionRequired()) {    \
     SEGGER_SYSVIEW_RecordExitISRToScheduler();            \
   } else {                                                \
     SEGGER_SYSVIEW_RecordExitISR();                       \
   }                                                       \
-  _dbg_leave_lock();                                      \
 }
 
 #define CH_CFG_SYSTEM_HALT_HOOK(reason) {                 \

@@ -157,6 +157,7 @@ OSAL_IRQ_HANDLER(DMAC_HANDLER)
   channel = (uint8_t)((uint32_t)DMAC_REGS->DMAC_INTPEND & DMAC_INTPEND_ID_Msk);
   DMAC_REGS->DMAC_CHID = channel;
   chanIntFlagStatus = (uint8_t)DMAC_REGS->DMAC_CHINTFLAG;
+  DMAC_REGS->DMAC_CHINTFLAG = chanIntFlagStatus;
   dmacChnlDisableIRQn(channel);
   if (dmac.channel[channel].func != NULL)
   {

@@ -88,6 +88,10 @@ void halCommunityInit(void) {
 #if HAL_USE_FSMC || defined(__DOXYGEN__)
   fsmcInit();
 #endif
+
+#if HAL_USE_OPAMP || defined(__DOXYGEN__)
+  opampInit();
+#endif
 }
 
 #endif /* HAL_USE_COMMUNITY */

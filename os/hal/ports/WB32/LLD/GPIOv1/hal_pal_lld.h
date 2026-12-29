@@ -351,7 +351,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_readgroup(port, mask, offset)                               \
-  (((port)->IDR & !(mask << offset)) >> offset)
+  (((port)->IDR >> (offset)) & (mask))
 
 /**
  * @brief   Writes a group of bits.

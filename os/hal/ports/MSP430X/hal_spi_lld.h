@@ -32,6 +32,11 @@
 /* Driver constants.                                                         */
 /*===========================================================================*/
 
+/**
+ * @brief   Circular mode support flag.
+ */
+#define SPI_SUPPORTS_CIRCULAR           FALSE
+
 /*===========================================================================*/
 /* Driver pre-compile time settings.                                         */
 /*===========================================================================*/
@@ -430,19 +435,6 @@
 /*===========================================================================*/
 
 /**
- * @brief   Type of a structure representing an SPI driver.
- */
-typedef struct SPIDriver SPIDriver;
-
-/**
- * @brief   SPI notification callback type.
- *
- * @param[in] spip      pointer to the @p SPIDriver object triggering the
- *                      callback
- */
-typedef void (*spicallback_t)(SPIDriver *spip);
-
-/**
  * @brief   Enumerated type for SPI bit order.
  */
 typedef enum {
@@ -459,53 +451,6 @@ typedef enum {
 } msp430x_spi_data_size_t;
 
 /**
- * @brief   Driver configuration structure.
- * @note    Implementations may extend this structure to contain more,
- *          architecture dependent, fields.
- */
-typedef struct {
-  /**
-   * @brief Operation complete callback or @p NULL.
-   */
-  spicallback_t             end_cb;
-  /* End of the mandatory fields.*/
-  /**
-   * @brief The chip select line.
-   * @note  This may be PAL_NOLINE to indicate that hardware chip select is used.
-   */
-  ioline_t                  ss_line;
-  /**
-   * @brief The bit rate of the SPI interface.
-   * @note  Nearest available rate is used.
-   */
-  uint32_t                  bit_rate;
-  /**
-   * @brief The bit order of the peripheral - LSB or MSB first.
-   */
-  msp430x_spi_bit_order_t bit_order;
-  /**
-   * @brief The data size of the peripheral - 7 or 8 bits.
-   */
-  msp430x_spi_data_size_t data_size;
-  /**
-   * @brief The SPI mode to use - 0 through 3.
-   */
-  uint8_t spi_mode;
-#if MSP430X_SPI_EXCLUSIVE_DMA == TRUE || defined(__DOXYGEN__)
-  /**
-   * @brief The index of the TX DMA channel.
-   * @note  This may be >MSP430X_DMA_CHANNELS to indicate that exclusive DMA is not used.
-   */
-  uint8_t dmatx_index;
-  /**
-   * @brief The index of the RX DMA channel.
-   * @note  This may be >MSP430X_DMA_CHANNELS to indicate that exclusive DMA is not used.
-   */
-  uint8_t dmarx_index;
-#endif
-} SPIConfig;
-
-/**
  * @brief   MSP430X SPI register structure.
  */
 typedef struct {
@@ -519,67 +464,73 @@ typedef struct {
   uint16_t txbuf;
 } msp430x_spi_reg_t;
 
-/**
- * @brief   Structure representing an SPI driver.
- * @note    Implementations may extend this structure to contain more,
- *          architecture dependent, fields.
- */
-struct SPIDriver {
-  /**
-   * @brief Driver state.
-   */
-  spistate_t                state;
-  /**
-   * @brief Current configuration data.
-   */
-  const SPIConfig           *config;
-#if (SPI_USE_WAIT == TRUE) || defined(__DOXYGEN__)
-  /**
-   * @brief   Waiting thread.
-   */
-  thread_reference_t        thread;
-#endif /* SPI_USE_WAIT */
-#if (SPI_USE_MUTUAL_EXCLUSION == TRUE) || defined(__DOXYGEN__)
-  /**
-   * @brief   Mutex protecting the peripheral.
-   */
-  mutex_t                   mutex;
-#endif
-#if defined(SPI_DRIVER_EXT_FIELDS)
-  SPI_DRIVER_EXT_FIELDS
-#endif
-  /* End of the mandatory fields.*/
-  /**
-   * @brief   Configuration registers.
-   */
-  msp430x_spi_reg_t * regs;
-  /**
-   * @brief   Interrupt flag register.
-   */
-  volatile uint16_t * ifg;
-  /**
-   * @brief   TX DMA request.
-   */
-  msp430x_dma_req_t tx_req;
-  /**
-   * @brief   RX DMA request.
-   */
-  msp430x_dma_req_t rx_req;
-#if MSP430X_SPI_EXCLUSIVE_DMA == TRUE || defined(__DOXYGEN__)
-  /**
-   * @brief   TX DMA stream.
-   */
-  msp430x_dma_ch_t dmatx;
-  /**
-   * @brief   RX DMA stream.
-   */
-  msp430x_dma_ch_t dmarx;
-#endif
-};
-
 /*===========================================================================*/
 /* Driver macros.                                                            */
 /*===========================================================================*/
+
+/**
+ * @brief   Low level fields of the SPI configuration structure.
+ * @note    DMA indexes of @p MSP430X_DMA_CHANNELS or more disable the
+ *          exclusive DMA mode.
+ */
+#if MSP430X_SPI_EXCLUSIVE_DMA == TRUE || defined(__DOXYGEN__)
+#define spi_lld_config_fields                                               \
+  /* Chip select line or PAL_NOLINE for the hardware chip select.*/         \
+  ioline_t                  ss_line;                                        \
+  /* Bit rate, the nearest available rate is used.*/                        \
+  uint32_t                  bit_rate;                                       \
+  /* Bit order, LSB or MSB first.*/                                         \
+  msp430x_spi_bit_order_t   bit_order;                                      \
+  /* Data size, 7 or 8 bits.*/                                              \
+  msp430x_spi_data_size_t   data_size;                                      \
+  /* SPI mode, 0 through 3.*/                                               \
+  uint8_t                   spi_mode;                                       \
+  /* Index of the TX DMA channel.*/                                         \
+  uint8_t                   dmatx_index;                                    \
+  /* Index of the RX DMA channel.*/                                         \
+  uint8_t                   dmarx_index;
+#else
+#define spi_lld_config_fields                                               \
+  /* Chip select line or PAL_NOLINE for the hardware chip select.*/         \
+  ioline_t                  ss_line;                                        \
+  /* Bit rate, the nearest available rate is used.*/                        \
+  uint32_t                  bit_rate;                                       \
+  /* Bit order, LSB or MSB first.*/                                         \
+  msp430x_spi_bit_order_t   bit_order;                                      \
+  /* Data size, 7 or 8 bits.*/                                              \
+  msp430x_spi_data_size_t   data_size;                                      \
+  /* SPI mode, 0 through 3.*/                                               \
+  uint8_t                   spi_mode;
+#endif
+
+/**
+ * @brief   Low level fields of the SPI driver structure.
+ */
+#if MSP430X_SPI_EXCLUSIVE_DMA == TRUE || defined(__DOXYGEN__)
+#define spi_lld_driver_fields                                               \
+  /* SPI registers.*/                                                       \
+  msp430x_spi_reg_t         *regs;                                          \
+  /* Interrupt flag register.*/                                             \
+  volatile uint16_t         *ifg;                                           \
+  /* TX DMA request.*/                                                      \
+  msp430x_dma_req_t         tx_req;                                         \
+  /* RX DMA request.*/                                                      \
+  msp430x_dma_req_t         rx_req;                                         \
+  /* TX DMA stream.*/                                                       \
+  msp430x_dma_ch_t          dmatx;                                          \
+  /* RX DMA stream.*/                                                       \
+  msp430x_dma_ch_t          dmarx;
+#else
+#define spi_lld_driver_fields                                               \
+  /* SPI registers.*/                                                       \
+  msp430x_spi_reg_t         *regs;                                          \
+  /* Interrupt flag register.*/                                             \
+  volatile uint16_t         *ifg;                                           \
+  /* TX DMA request.*/                                                      \
+  msp430x_dma_req_t         tx_req;                                         \
+  /* RX DMA request.*/                                                      \
+  msp430x_dma_req_t         rx_req;
+#endif
 
 /*===========================================================================*/
 /* External declarations.                                                    */

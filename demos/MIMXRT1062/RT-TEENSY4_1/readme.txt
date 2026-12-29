@@ -1,10 +1,10 @@
 *****************************************************************************
-** ChibiOS/RT port for ARM-Cortex-M4 MK20DX128.                            **
+** ChibiOS/RT port for ARM-Cortex-M7 MIMXRT1062.                           **
 *****************************************************************************
 
 ** TARGET **
 
-The demo runs on a PJRC Teensy 3 board.
+The demo runs on a PJRC Teensy 4.1 board.
 
 ** The Demo **
 
@@ -12,6 +12,6 @@ The demo shows how to blink the LED on pin 13 of the board.
 
 ** Build Procedure **
 
-The demo has been tested by using the free ARM-none GCC toolchain. Just
-modify the TRGT line in the makefile in order to use different GCC
-toolchains.
+Run make with an arm-none-eabi GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.
+The NXP SDK is needed: git submodule update --init ext/mcux-sdk

@@ -154,14 +154,14 @@ static uint8_t ll_eeprom_prepare_seq(uint8_t *seq, uint32_t size, uint8_t cmd,
 
   seq[0] = ((uint8_t)cmd & 0xff);
 
-  if (size > 0xffffUL) {
+  if (size > 0x10000UL) {
     /* High density, 24bit address. */
     seq[1] = (uint8_t)((addr >> 16) & 0xff);
     seq[2] = (uint8_t)((addr >> 8) & 0xff);
     seq[3] = (uint8_t)(addr & 0xff);
     return 4;
   }
-  else if (size > 0x00ffUL) {
+  else if (size > 0x100UL) {
     /* Medium density, 16bit address. */
     seq[1] = (uint8_t)((addr >> 8) & 0xff);
     seq[2] = (uint8_t)(addr & 0xff);

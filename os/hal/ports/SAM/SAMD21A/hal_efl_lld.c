@@ -57,7 +57,7 @@ static const flash_descriptor_t efl_lld_descriptor = {
  .sectors           = NULL,
  .sectors_size      = SAM_FLASH_SECTOR_SIZE,
  .address           = (uint8_t *)FLASH_ADDR + SAM_FLASH_START_OFFSET,
- .size              = FLASH_SIZE
+ .size              = FLASH_SIZE - (SAM_FLASH_START_OFFSET)
 };
 
 /*===========================================================================*/
@@ -122,6 +122,7 @@ static flash_error_t sam_flash_page_write(EFlashDriver *eflp, uint8_t *dest, con
   osalDbgCheck((eflp != NULL) && ((uint32_t)dest % sizeof(uint16_t) == 0) 
         && (n > 0U) && (n <= FLASH_PAGE_SIZE) && (n % 2 == 0));
   flash_error_t err = FLASH_NO_ERROR;
+  const size_t size = n;
   n /= 2;
   volatile uint16_t *dst_addr = (volatile uint16_t *)dest;
   const uint16_t *src_addr = (uint16_t *)src;
@@ -138,7 +139,7 @@ static flash_error_t sam_flash_page_write(EFlashDriver *eflp, uint8_t *dest, con
   sam_flash_exc_cmd(eflp, NVMCTRL_CTRLA_CMD_WP_Val);
   sam_flash_wait_busy(eflp);
   err = sam_flash_get_error(eflp);
-  if(memcmp(dest, src, n) != 0) {
+  if(memcmp(dest, src, size) != 0) {
     err = FLASH_ERROR_PROGRAM;
   }
   return err;
@@ -308,7 +309,7 @@ flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
   address = (uint8_t *)(efl_lld_descriptor.address + (offset));
   size_t pg_offset = ((uint32_t)address) % FLASH_PAGE_SIZE;
   /* If pg_offset occurred, write fully in that page first */
-  if(pg_offset > 0 && n > FLASH_PAGE_SIZE) {
+  if(pg_offset > 0 && n > FLASH_PAGE_SIZE - pg_offset) {
     size_t bytes_writing = FLASH_PAGE_SIZE - pg_offset;
     err = sam_flash_page_write(devp, address, pp, bytes_writing);
     if(err != FLASH_NO_ERROR) {

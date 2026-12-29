@@ -516,7 +516,8 @@ static void _stop_channelS(USBHAOAChannel *aoacp) {
 	osalOsRescheduleS();
 }
 
-static void _vt(void *p) {
+static void _vt(virtual_timer_t *vtp, void *p) {
+	(void)vtp;
 	USBHAOAChannel *const aoacp = (USBHAOAChannel *)p;
 	osalSysLockFromISR();
 	if (aoacp->state == USBHAOA_CHANNEL_STATE_READY) {

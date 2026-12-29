@@ -23,8 +23,6 @@
  */
 
 #include "hal.h"
-#include "matrix.h"
-#include "print.h"
 #include <math.h>
 #if HAL_USE_SERIAL || defined(__DOXYGEN__)
 

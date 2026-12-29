@@ -30,14 +30,14 @@ static adcsample_t samples2[ADC_GRP2_NUM_CHANNELS * ADC_GRP2_BUF_DEPTH];
  * ADC streaming callback.
  */
 size_t nx = 0, ny = 0;
-static void adccallback(ADCDriver *adcp, adcsample_t *buffer, size_t n) {
+static void adccallback(ADCDriver *adcp) {
 
-  (void)adcp;
-  if (samples2 == buffer) {
-    nx += n;
+  /* Called for each half of the circular buffer.*/
+  if (adcIsBufferComplete(adcp)) {
+    ny += adcp->depth / 2;
   }
   else {
-    ny += n;
+    nx += adcp->depth / 2;
   }
 }
 
@@ -49,6 +49,7 @@ static void adccallback(ADCDriver *adcp, adcsample_t *buffer, size_t n) {
 static const ADCConversionGroup adcgrpcfg1 = {
   FALSE,
   ADC_GRP1_NUM_CHANNELS,
+  NULL,
   NULL,
   (1U << (3)), /* AIN3 */
   (ADC_CONFIG_RES_8bit << ADC_CONFIG_RES_Pos) |
@@ -66,6 +67,7 @@ static const ADCConversionGroup adcgrpcfg2 = {
   TRUE,
   ADC_GRP2_NUM_CHANNELS,
   adccallback,
+  NULL,
   0, /* Use 0 for VDD */
   (ADC_CONFIG_RES_10bit << ADC_CONFIG_RES_Pos) |
     (ADC_CONFIG_INPSEL_SupplyOneThirdPrescaling << ADC_CONFIG_INPSEL_Pos) |

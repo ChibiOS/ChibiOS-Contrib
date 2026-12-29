@@ -15,11 +15,11 @@
 */
 
 /**
- * @file    SPIv1/hal_spi_lld.c
- * @brief   NRF5 low level SPI driver code.
+ * CPOL_ActiveHighfile    SPIv1/hal_spi_lld.c
+ * CPOL_ActiveHighbrief   NRF5 low level SPI driver code.
  *
- * @addtogroup SPI
- * @{
+ * CPOL_ActiveHighaddtogroup SPI
+ * CPOL_ActiveHigh{
  */
 
 #include "hal.h"
@@ -36,12 +36,12 @@
 /*===========================================================================*/
 
 #if NRF5_SPI_USE_SPI0 || defined(__DOXYGEN__)
-/** @brief SPI1 driver identifier.*/
+/** CPOL_ActiveHighbrief SPI1 driver identifier.*/
 SPIDriver SPID1;
 #endif
 
 #if NRF5_SPI_USE_SPI1 || defined(__DOXYGEN__)
-/** @brief SPI2 driver identifier.*/
+/** CPOL_ActiveHighbrief SPI2 driver identifier.*/
 SPIDriver SPID2;
 #endif
 
@@ -54,9 +54,9 @@ SPIDriver SPID2;
 /*===========================================================================*/
 
 /**
- * @brief   Preloads the transmit FIFO.
+ * CPOL_ActiveHighbrief   Preloads the transmit FIFO.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
  */
 static void port_fifo_preload(SPIDriver *spip) {
   NRF_SPI_Type *port = spip->port;
@@ -72,9 +72,9 @@ static void port_fifo_preload(SPIDriver *spip) {
 __attribute__((noinline))
 #endif
 /**
- * @brief   Common IRQ handler.
+ * CPOL_ActiveHighbrief   Common IRQ handler.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
  */
 static void serve_interrupt(SPIDriver *spip) {
   NRF_SPI_Type *port = spip->port;
@@ -117,9 +117,9 @@ static void serve_interrupt(SPIDriver *spip) {
 
 #if NRF5_SPI_USE_SPI0 || defined(__DOXYGEN__)
 /**
- * @brief   SPI0 interrupt handler.
+ * CPOL_ActiveHighbrief   SPI0 interrupt handler.
  *
- * @isr
+ * CPOL_ActiveHighisr
  */
 CH_IRQ_HANDLER(Vector4C) {
 
@@ -130,9 +130,9 @@ CH_IRQ_HANDLER(Vector4C) {
 #endif
 #if NRF5_SPI_USE_SPI1 || defined(__DOXYGEN__)
 /**
- * @brief   SPI1 interrupt handler.
+ * CPOL_ActiveHighbrief   SPI1 interrupt handler.
  *
- * @isr
+ * CPOL_ActiveHighisr
  */
 CH_IRQ_HANDLER(Vector50) {
 
@@ -147,9 +147,9 @@ CH_IRQ_HANDLER(Vector50) {
 /*===========================================================================*/
 
 /**
- * @brief   Low level SPI driver initialization.
+ * CPOL_ActiveHighbrief   Low level SPI driver initialization.
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_init(void) {
 
@@ -164,11 +164,11 @@ void spi_lld_init(void) {
 }
 
 /**
- * @brief   Configures and activates the SPI peripheral.
+ * CPOL_ActiveHighbrief   Configures and activates the SPI peripheral.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_start(SPIDriver *spip) {
   uint32_t config;
@@ -190,19 +190,19 @@ void spi_lld_start(SPIDriver *spip) {
 
   switch (spip->config->mode) {
     case 1:
-      config |= (SPI_CONFIG_CPOL_ActiveLow << SPI_CONFIG_CPOL_Pos);
+      config |= (SPI_CONFIG_CPOL_ActiveHigh << SPI_CONFIG_CPOL_Pos);
       config |= (SPI_CONFIG_CPHA_Trailing << SPI_CONFIG_CPHA_Pos);
       break;
     case 2:
-      config |= (SPI_CONFIG_CPOL_ActiveHigh << SPI_CONFIG_CPOL_Pos);
+      config |= (SPI_CONFIG_CPOL_ActiveLow << SPI_CONFIG_CPOL_Pos);
       config |= (SPI_CONFIG_CPHA_Leading << SPI_CONFIG_CPHA_Pos);
       break;
     case 3:
-      config |= (SPI_CONFIG_CPOL_ActiveHigh << SPI_CONFIG_CPOL_Pos);
+      config |= (SPI_CONFIG_CPOL_ActiveLow << SPI_CONFIG_CPOL_Pos);
       config |= (SPI_CONFIG_CPHA_Trailing << SPI_CONFIG_CPHA_Pos);
       break;
     default:
-      config |= (SPI_CONFIG_CPOL_ActiveLow << SPI_CONFIG_CPOL_Pos);
+      config |= (SPI_CONFIG_CPOL_ActiveHigh << SPI_CONFIG_CPOL_Pos);
       config |= (SPI_CONFIG_CPHA_Leading << SPI_CONFIG_CPHA_Pos);
       break;
   }
@@ -229,11 +229,11 @@ void spi_lld_start(SPIDriver *spip) {
 }
 
 /**
- * @brief   Deactivates the SPI peripheral.
+ * CPOL_ActiveHighbrief   Deactivates the SPI peripheral.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_stop(SPIDriver *spip) {
 
@@ -252,11 +252,11 @@ void spi_lld_stop(SPIDriver *spip) {
 }
 
 /**
- * @brief   Asserts the slave select signal and prepares for transfers.
+ * CPOL_ActiveHighbrief   Asserts the slave select signal and prepares for transfers.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_select(SPIDriver *spip) {
 
@@ -264,12 +264,12 @@ void spi_lld_select(SPIDriver *spip) {
 }
 
 /**
- * @brief   Deasserts the slave select signal.
- * @details The previously selected peripheral is unselected.
+ * CPOL_ActiveHighbrief   Deasserts the slave select signal.
+ * CPOL_ActiveHighdetails The previously selected peripheral is unselected.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_unselect(SPIDriver *spip) {
 
@@ -277,15 +277,15 @@ void spi_lld_unselect(SPIDriver *spip) {
 }
 
 /**
- * @brief   Ignores data on the SPI bus.
- * @details This function transmits a series of idle words on the SPI bus and
+ * CPOL_ActiveHighbrief   Ignores data on the SPI bus.
+ * CPOL_ActiveHighdetails This function transmits a series of idle words on the SPI bus and
  *          ignores the received data. This function can be invoked even
  *          when a slave select signal has not been yet asserted.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
- * @param[in] n         number of words to be ignored
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
+ * CPOL_ActiveHighparam[in] n         number of words to be ignored
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_ignore(SPIDriver *spip, size_t n) {
 
@@ -297,19 +297,19 @@ void spi_lld_ignore(SPIDriver *spip, size_t n) {
 }
 
 /**
- * @brief   Exchanges data on the SPI bus.
- * @details This asynchronous function starts a simultaneous transmit/receive
+ * CPOL_ActiveHighbrief   Exchanges data on the SPI bus.
+ * CPOL_ActiveHighdetails This asynchronous function starts a simultaneous transmit/receive
  *          operation.
- * @post    At the end of the operation the configured callback is invoked.
- * @note    The buffers are organized as uint8_t arrays for data sizes below or
+ * CPOL_ActiveHighpost    At the end of the operation the configured callback is invoked.
+ * CPOL_ActiveHighnote    The buffers are organized as uint8_t arrays for data sizes below or
  *          equal to 8 bits else it is organized as uint16_t arrays.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
- * @param[in] n         number of words to be exchanged
- * @param[in] txbuf     the pointer to the transmit buffer
- * @param[out] rxbuf    the pointer to the receive buffer
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
+ * CPOL_ActiveHighparam[in] n         number of words to be exchanged
+ * CPOL_ActiveHighparam[in] txbuf     the pointer to the transmit buffer
+ * CPOL_ActiveHighparam[out] rxbuf    the pointer to the receive buffer
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_exchange(SPIDriver *spip, size_t n,
                       const void *txbuf, void *rxbuf) {
@@ -322,17 +322,17 @@ void spi_lld_exchange(SPIDriver *spip, size_t n,
 }
 
 /**
- * @brief   Sends data over the SPI bus.
- * @details This asynchronous function starts a transmit operation.
- * @post    At the end of the operation the configured callback is invoked.
- * @note    The buffers are organized as uint8_t arrays for data sizes below or
+ * CPOL_ActiveHighbrief   Sends data over the SPI bus.
+ * CPOL_ActiveHighdetails This asynchronous function starts a transmit operation.
+ * CPOL_ActiveHighpost    At the end of the operation the configured callback is invoked.
+ * CPOL_ActiveHighnote    The buffers are organized as uint8_t arrays for data sizes below or
  *          equal to 8 bits else it is organized as uint16_t arrays.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
- * @param[in] n         number of words to send
- * @param[in] txbuf     the pointer to the transmit buffer
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
+ * CPOL_ActiveHighparam[in] n         number of words to send
+ * CPOL_ActiveHighparam[in] txbuf     the pointer to the transmit buffer
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf) {
 
@@ -344,17 +344,17 @@ void spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf) {
 }
 
 /**
- * @brief   Receives data from the SPI bus.
- * @details This asynchronous function starts a receive operation.
- * @post    At the end of the operation the configured callback is invoked.
- * @note    The buffers are organized as uint8_t arrays for data sizes below or
+ * CPOL_ActiveHighbrief   Receives data from the SPI bus.
+ * CPOL_ActiveHighdetails This asynchronous function starts a receive operation.
+ * CPOL_ActiveHighpost    At the end of the operation the configured callback is invoked.
+ * CPOL_ActiveHighnote    The buffers are organized as uint8_t arrays for data sizes below or
  *          equal to 8 bits else it is organized as uint16_t arrays.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
- * @param[in] n         number of words to receive
- * @param[out] rxbuf    the pointer to the receive buffer
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
+ * CPOL_ActiveHighparam[in] n         number of words to receive
+ * CPOL_ActiveHighparam[out] rxbuf    the pointer to the receive buffer
  *
- * @notapi
+ * CPOL_ActiveHighnotapi
  */
 void spi_lld_receive(SPIDriver *spip, size_t n, void *rxbuf) {
 
@@ -366,16 +366,16 @@ void spi_lld_receive(SPIDriver *spip, size_t n, void *rxbuf) {
 }
 
 /**
- * @brief   Exchanges one frame using a polled wait.
- * @details This synchronous function exchanges one frame using a polled
+ * CPOL_ActiveHighbrief   Exchanges one frame using a polled wait.
+ * CPOL_ActiveHighdetails This synchronous function exchanges one frame using a polled
  *          synchronization method. This function is useful when exchanging
  *          small amount of data on high speed channels, usually in this
  *          situation is much more efficient just wait for completion using
  *          polling than suspending the thread waiting for an interrupt.
  *
- * @param[in] spip      pointer to the @p SPIDriver object
- * @param[in] frame     the data frame to send over the SPI bus
- * @return              The received data frame from the SPI bus.
+ * CPOL_ActiveHighparam[in] spip      pointer to the CPOL_ActiveHighp SPIDriver object
+ * CPOL_ActiveHighparam[in] frame     the data frame to send over the SPI bus
+ * CPOL_ActiveHighreturn              The received data frame from the SPI bus.
  */
 uint16_t spi_lld_polled_exchange(SPIDriver *spip, uint16_t frame) {
 
@@ -391,4 +391,4 @@ uint16_t spi_lld_polled_exchange(SPIDriver *spip, uint16_t frame) {
 
 #endif /* HAL_USE_SPI */
 
-/** @} */
+/** CPOL_ActiveHigh} */

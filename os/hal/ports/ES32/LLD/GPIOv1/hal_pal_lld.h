@@ -126,6 +126,11 @@
  */
 #define PAL_MODE_OUTPUT_OPENDRAIN       (PAL_ES32_MODE_OUTPUT |            \
                                          PAL_ES32_OT_OPENDRAIN)
+										 
+#define PAL_OUTPUT_TYPE_OPENDRAIN		PAL_MODE_OUTPUT_OPENDRAIN
+#define PAL_OUTPUT_TYPE_PUSHPULL        PAL_MODE_OUTPUT_PUSHPULL
+#define PAL_OUTPUT_SPEED_HIGHEST        0U								 
+										 
 /** @} */
 /*===========================================================================*/
 /* I/O Ports Types and constants.                                            */
@@ -193,6 +198,13 @@ typedef uint32_t iomode_t;
  * @brief   Type of an I/O line.
  */
 typedef uint32_t ioline_t;
+
+/**
+ * @brief   IRQ priority of the pad events.
+ */
+#if !defined(ES32_PAL_EXTI_IRQ_PRIORITY) || defined(__DOXYGEN__)
+#define ES32_PAL_EXTI_IRQ_PRIORITY     3
+#endif
 
 /**
  * @brief   Type of an event mode.
@@ -410,7 +422,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_ispadeventenabled(port, pad)                                \
-  (bool)((EXTI->IFM & (1U << (uint32_t)pad)) != 0U)
+  (bool)((EXTI->IVS & (1U << (uint32_t)(pad))) != 0U)
 
 #if !defined(__DOXYGEN__)
 #if (PAL_USE_WAIT == TRUE) || (PAL_USE_CALLBACKS == TRUE)

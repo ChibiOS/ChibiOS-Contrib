@@ -81,7 +81,7 @@ OSAL_IRQ_HANDLER(SysTick_Handler)
 void st_lld_init(void)
 {
 #if (OSAL_ST_MODE == OSAL_ST_MODE_PERIODIC)
-    SysTick->LOAD = 72000 - 1;
+    SysTick->LOAD = (SystemFrequency_AHBClk / OSAL_ST_FREQUENCY) - 1;
     SysTick->CTRL = 0x10007;
     
 #endif /* OSAL_ST_MODE == OSAL_ST_MODE_PERIODIC */

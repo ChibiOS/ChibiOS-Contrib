@@ -145,7 +145,7 @@
 /**
  * @brief   Enables a "wait for interrupt" instruction in the idle loop.
  */
-#if !defined(PORT_RISCV_WFI_SLEEP_IDLE) || defined(__DOXYGEN__)
+#if !defined(PORT_RISCV_ENABLE_WFI_IDLE) || defined(__DOXYGEN__)
 #define PORT_RISCV_ENABLE_WFI_IDLE FALSE
 #endif
 

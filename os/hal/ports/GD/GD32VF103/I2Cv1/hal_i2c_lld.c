@@ -563,8 +563,8 @@ void i2c_lld_start(I2CDriver *i2cp) {
       osalDbgAssert(i2cp->dmatx != NULL, "unable to allocate stream");
 
       rcuEnableI2C1(true);
-      eclicEnableVector(I2C0_EV_IRQn, GD32_I2C_I2C1_IRQ_PRIORITY, GD32_I2C_I2C1_IRQ_TRIGGER);
-      eclicEnableVector(I2C0_ER_IRQn, GD32_I2C_I2C1_IRQ_PRIORITY, GD32_I2C_I2C1_IRQ_TRIGGER);
+      eclicEnableVector(I2C1_EV_IRQn, GD32_I2C_I2C1_IRQ_PRIORITY, GD32_I2C_I2C1_IRQ_TRIGGER);
+      eclicEnableVector(I2C1_ER_IRQn, GD32_I2C_I2C1_IRQ_PRIORITY, GD32_I2C_I2C1_IRQ_TRIGGER);
 
       i2cp->rxdmamode |= GD32_DMA_CTL_CHSEL(I2C1_RX_DMA_CHANNEL) |
                        GD32_DMA_CTL_PRIO(GD32_I2C_I2C1_DMA_PRIORITY);

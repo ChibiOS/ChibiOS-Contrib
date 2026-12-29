@@ -33,6 +33,9 @@
 
 #if (OSAL_ST_MODE == OSAL_ST_MODE_FREERUNNING)
 
+/* The timer clock and prescaler are not set up for this mode.*/
+#error "free running mode not supported, set CH_CFG_ST_TIMEDELTA to 0"
+
 #if (OSAL_ST_RESOLUTION == 32)
 #define ST_ARR_INIT                         0xFFFFFFFF
 #else
