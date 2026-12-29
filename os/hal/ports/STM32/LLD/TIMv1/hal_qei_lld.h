@@ -353,7 +353,7 @@ typedef struct {
   /**
     * @brief  Notify of value change
     *
-    * @note   Called from ISR context.
+    * @note   Not supported by this driver, never called.
     */
   qeicallback_t             notify_cb;
   /**
