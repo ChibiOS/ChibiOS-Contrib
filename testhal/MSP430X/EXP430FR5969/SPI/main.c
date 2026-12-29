@@ -382,10 +382,10 @@ THD_FUNCTION(Thread1, arg) {
 
 /*
  * Threads static table, one entry per thread. The number of entries must
- * match NIL_CFG_NUM_THREADS.
+ * not exceed CH_CFG_MAX_THREADS.
  */
 THD_TABLE_BEGIN
-  THD_TABLE_ENTRY(waThread1, "spi_test", Thread1, NULL)
+  THD_TABLE_THREAD(0, "spi_test", waThread1, Thread1, NULL)
 THD_TABLE_END
 
 /*

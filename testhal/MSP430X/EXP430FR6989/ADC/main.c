@@ -79,11 +79,8 @@ void print(const char * msg) {
   }
 }
 
-void adc_callback(ADCDriver * adcp, adcsample_t *buffer, size_t n) {
-  (void)adcp;
-  (void)buffer;
-  (void)n;
-  
+void adc_callback(ADCDriver * adcp) {
+
   cb_arg++;
   
   if (adcp->grpp->circular && cb_arg == cb_expect) {
@@ -222,10 +219,10 @@ THD_FUNCTION(Thread1, arg) {
 
 /*
  * Threads static table, one entry per thread. The number of entries must
- * match NIL_CFG_NUM_THREADS.
+ * not exceed CH_CFG_MAX_THREADS.
  */
 THD_TABLE_BEGIN
-  THD_TABLE_ENTRY(waThread1, "adc_test", Thread1, NULL)
+  THD_TABLE_THREAD(0, "adc_test", waThread1, Thread1, NULL)
 THD_TABLE_END
 
 /*

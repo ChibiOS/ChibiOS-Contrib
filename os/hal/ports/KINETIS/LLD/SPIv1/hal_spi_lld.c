@@ -280,7 +280,7 @@ void spi_lld_start(SPIDriver *spip) {
 
     /* Extract the frame size from the TAR */
     uint16_t frame_size = ((spip->spi->CTAR[0] >> SPIx_CTARn_FMSZ_SHIFT) &
-        SPIx_CTARn_FMSZ_MASK) + 1;
+        0xFU) + 1;
 
     /* DMA transfer size is 16 bits for a frame size > 8 bits */
     uint16_t dma_size = frame_size > 8 ? 1 : 0;
@@ -321,7 +321,7 @@ void spi_lld_start(SPIDriver *spip) {
 
     /* Extract the frame size from the TAR */
     uint16_t frame_size = ((spip->spi->CTAR[0] >> SPIx_CTARn_FMSZ_SHIFT) &
-        SPIx_CTARn_FMSZ_MASK) + 1;
+        0xFU) + 1;
 
     /* DMA transfer size is 16 bits for a frame size > 8 bits */
     uint16_t dma_size = frame_size > 8 ? 1 : 0;

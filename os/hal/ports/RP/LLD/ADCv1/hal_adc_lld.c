@@ -90,6 +90,43 @@ static inline uint8_t get_first_channel(ADCDriver *adcp) {
          get_next_channel_number_from_mask(adcp->grpp->channel_mask, 0);
 }
 
+/*
+ * @brief   Store a sample and start the next one. Callbacks can stop the
+ *          conversion, this clears the group pointer.
+ */
+static void adc_lld_store_sample(ADCDriver *adcp, uint16_t value) {
+  const ADCConversionGroup *grpp = adcp->grpp;
+  size_t buffer_size = adcp->depth * grpp->num_channels;
+
+  adcp->samples[adcp->current_buffer_position] = value;
+  adcp->current_buffer_position += 1;
+
+  adcp->current_channel += 1;
+  if (adcp->current_channel >= grpp->num_channels) {
+    adcp->current_channel = 0;
+    adcp->current_iteration += 1;
+  }
+
+  if (adcp->current_buffer_position == buffer_size) {
+    _adc_isr_full_code(adcp);
+    if (!grpp->circular) {
+      return;
+    }
+    adcp->current_buffer_position = 0;
+    adcp->current_channel = 0;
+    adcp->current_iteration = 0;
+  } else if (grpp->circular && adcp->current_channel == 0 &&
+             adcp->current_iteration == adcp->depth / 2) {
+    _adc_isr_half_code(adcp);
+  }
+
+  if (adcp->grpp == grpp) {
+    set_channel(adcp, get_next_channel_number_from_mask(
+              grpp->channel_mask, adcp->current_channel));
+    RP_ADC_START_ONCE;
+  }
+}
+
 /*===========================================================================*/
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
@@ -109,42 +146,15 @@ OSAL_IRQ_HANDLER(RP_ADC_IRQ_FIFO_HANDLER) {
       emask = ADC_ERR_CONVERSION;
     }
 
-    adcp->samples[adcp->current_buffer_position] = value & ADC_FIFO_VAL_Msk;
-    adcp->current_buffer_position += 1;
-
-    size_t bufferSize = adcp->depth * adcp->grpp->num_channels;
-
-    adcp->current_channel += 1;
-    if (adcp->current_channel >= adcp->grpp->num_channels) {
-      adcp->current_channel = 0;
-      adcp->current_iteration += 1;
-    }
-
-    if (adcp->grpp->circular && adcp->current_channel == 0 &&
-        adcp->current_iteration == adcp->depth / 2) {
-      _adc_isr_half_code(adcp);
-    }
-    if (adcp->current_buffer_position == bufferSize) {
-      _adc_isr_full_code(adcp);
-
-      if (adcp->grpp->circular) {
-        adcp->current_buffer_position = 0;
-        adcp->current_channel = 0;
-        adcp->current_iteration = 0;
-        set_channel(adcp, get_first_channel(adcp));
-        RP_ADC_START_ONCE;
-      }
-    } else {
-      set_channel(adcp, get_next_channel_number_from_mask(
-                adcp->grpp->channel_mask, adcp->current_channel));
-      RP_ADC_START_ONCE;
-    }
-
-    if (emask) {
-      _adc_isr_error_code(adcp, emask);
-
+    if (adcp->grpp == NULL) {
+      /* Stopped, the sample is discarded.*/
+    } else if (emask) {
       /* Clear error flag. */
       adcp->adc->CLR.FCS = ADC_FCS_ERR;
+
+      _adc_isr_error_code(adcp, emask);
+    } else {
+      adc_lld_store_sample(adcp, value & ADC_FIFO_VAL_Msk);
     }
   }
 
@@ -283,7 +293,13 @@ void adc_lld_start_conversion(ADCDriver *adcp) {
  * @notapi
  */
 void adc_lld_stop_conversion(ADCDriver *adcp) {
-  (void)adcp;
+
+  /* Wait for the conversion in progress and discard it.*/
+  while ((adcp->adc->CS & ADC_CS_READY) == 0U) {
+  }
+  while ((adcp->adc->FCS & ADC_FCS_EMPTY) == 0U) {
+    (void)adcp->adc->FIFO;
+  }
 }
 
 /*

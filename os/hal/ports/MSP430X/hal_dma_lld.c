@@ -45,7 +45,6 @@ static msp430x_dma_ch_reg_t * const dma_channels =
 
 static msp430x_dma_cb_t callbacks[MSP430X_DMA_CHANNELS];
 static threads_queue_t dma_queue;
-static unsigned int queue_length;
 
 /*===========================================================================*/
 /* Driver local functions.                                                   */
@@ -129,25 +128,20 @@ int dmaRequestS(msp430x_dma_req_t * request, systime_t timeout) {
   
   osalDbgCheckClassS();
   
-  /* Check if a DMA channel is available */
-  if (queue_length >= MSP430X_DMA_CHANNELS) {
-    msg_t queueresult = osalThreadEnqueueTimeoutS(&dma_queue, timeout);
-    if (queueresult != MSG_OK)
-      return -1;
-  }
+  while (true) {
+    /* Use the first idle channel */
+    for (int i = 0; i < MSP430X_DMA_CHANNELS; i++) {
+      if (!(dma_channels[i].ctl & DMAEN)) {
+        init_request(request, i);
+        return i;
+      }
+    }
 
-  /* Grab the correct DMA channel to use */
-  int i = 0;
-  for (i = 0; i < MSP430X_DMA_CHANNELS; i++) {
-    if (!(dma_channels[i].ctl & DMAEN)) {
-      break;
+    /* All busy, wait for one to complete */
+    if (osalThreadEnqueueTimeoutS(&dma_queue, timeout) != MSG_OK) {
+      return -1;
     }
   }
-
-  /* Make the request */
-  init_request(request, i);
-  
-  return i;
 }
 
 /**
@@ -174,9 +168,6 @@ bool dmaAcquireI(msp430x_dma_ch_t * channel, uint8_t index) {
   if (dma_channels[index].ctl & DMADT_4) {
     return true;
   }
-
-  /* Increment the DMA counter */
-  queue_length++;
 
   while (dma_channels[index].ctl & DMAEN)
     ;
@@ -235,9 +226,8 @@ void dmaRelease(msp430x_dma_ch_t * channel) {
   /* Release the channel in an idle mode */
   channel->registers->ctl = DMAABORT;
 
-  /* release the DMA counter */
-  osalThreadDequeueAllI(&dma_queue, MSG_RESET);
-  queue_length = 0;
+  /* Let a waiting request use the channel */
+  osalThreadDequeueNextI(&dma_queue, MSG_OK);
   osalSysRestoreStatusX(sts);
 }
 

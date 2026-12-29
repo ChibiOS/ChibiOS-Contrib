@@ -68,7 +68,7 @@ HardFault_Handler:
                 addne   sp, #32         //jump over the IRQ stack
 
                 /* compensate padding */
-                ldr     r1, [sp, #28]   //r1 = stacked xPSR
+                ldr     r1, [r0, #28]   //r1 = stacked xPSR
                 tst     r1, #512        //check bit 9 of the stacked xPSR
                 ite     eq
                 addeq   sp, #0          //add 0 to sp if there was no padding
@@ -80,8 +80,8 @@ HardFault_Handler:
                 ldr     lr, [r0, #24]
 
                 /* restore used registers */
-                ldr     r0, [r0, #0]
                 ldr     r1, [r0, #4]
+                ldr     r0, [r0, #0]
 
                 b       _hardfault_epilogue
 

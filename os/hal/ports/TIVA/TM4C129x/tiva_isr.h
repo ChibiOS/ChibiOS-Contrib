@@ -368,6 +368,16 @@
 #define TIVA_QSSI1_NUMBER                   34
 #define TIVA_QSSI2_NUMBER                   54
 #define TIVA_QSSI3_NUMBER                   55
+
+/* Names used by the SPI driver.*/
+#define TIVA_SSI0_HANDLER                   TIVA_QSSI0_HANDLER
+#define TIVA_SSI1_HANDLER                   TIVA_QSSI1_HANDLER
+#define TIVA_SSI2_HANDLER                   TIVA_QSSI2_HANDLER
+#define TIVA_SSI3_HANDLER                   TIVA_QSSI3_HANDLER
+#define TIVA_SSI0_NUMBER                    TIVA_QSSI0_NUMBER
+#define TIVA_SSI1_NUMBER                    TIVA_QSSI1_NUMBER
+#define TIVA_SSI2_NUMBER                    TIVA_QSSI2_NUMBER
+#define TIVA_SSI3_NUMBER                    TIVA_QSSI3_NUMBER
 #endif
 
 /* I2C units.*/

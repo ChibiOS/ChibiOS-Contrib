@@ -42,7 +42,7 @@
 #define STATE_READ_FINAL    8
 #define STATE_READ_WAIT     9
 
-#define TIVA_I2C_SIGNLE_SEND                (I2C_MCS_RUN | I2C_MCS_START | I2C_MCS_STOP)
+#define TIVA_I2C_SINGLE_SEND                (I2C_MCS_RUN | I2C_MCS_START | I2C_MCS_STOP)
 #define TIVA_I2C_BURST_SEND_START           (I2C_MCS_RUN | I2C_MCS_START)
 #define TIVA_I2C_BURST_SEND_CONTINUE        (I2C_MCS_RUN)
 #define TIVA_I2C_BURST_SEND_FINISH          (I2C_MCS_RUN | I2C_MCS_STOP)
@@ -799,10 +799,21 @@ msg_t i2c_lld_master_receive_timeout(I2CDriver *i2cp, i2caddr_t addr,
   }
 
   /* set slave address */
-  HWREG(i2c + I2C_O_MSA) = addr;
+  HWREG(i2c + I2C_O_MSA) = i2cp->addr;
+
+  /* enable interrupts */
+  HWREG(i2c + I2C_O_MIMR) = I2C_MIMR_IM;
 
   /* Starts the operation.*/
-  HWREG(i2c + I2C_O_MCS) = TIVA_I2C_SINGLE_RECEIVE;
+  i2cp->rxbytes--;
+  if (rxbytes == 1) {
+    i2cp->intstate = STATE_READ_WAIT;
+    HWREG(i2c + I2C_O_MCS) = TIVA_I2C_SINGLE_RECEIVE;
+  }
+  else {
+    i2cp->intstate = (rxbytes == 2) ? STATE_READ_FINAL : STATE_READ_NEXT;
+    HWREG(i2c + I2C_O_MCS) = TIVA_I2C_BURST_RECEIVE_START;
+  }
 
   /* Waits for the operation completion or a timeout.*/
   return osalThreadSuspendTimeoutS(&i2cp->thread, timeout);
@@ -887,7 +898,11 @@ msg_t i2c_lld_master_transmit_timeout(I2CDriver *i2cp, i2caddr_t addr,
 
   /* check if 1 or more bytes */
   if (i2cp->txbytes == 1) {
-    if (i2cp->rxbytes == 1) {
+    if (i2cp->rxbytes == 0) {
+      // nothing to read
+      i2cp->intstate = STATE_IDLE;
+    }
+    else if (i2cp->rxbytes == 1) {
       // one byte read
       i2cp->intstate = STATE_READ_ONE;
     }
@@ -896,7 +911,7 @@ msg_t i2c_lld_master_transmit_timeout(I2CDriver *i2cp, i2caddr_t addr,
       i2cp->intstate = STATE_READ_FIRST;
     }
     // single byte send
-    HWREG(i2c + I2C_O_MCS) = TIVA_I2C_SIGNLE_SEND;
+    HWREG(i2c + I2C_O_MCS) = TIVA_I2C_SINGLE_SEND;
   }
   else {
     if (i2cp->txbytes == 2) {

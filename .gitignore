@@ -3,3 +3,8 @@
 *~
 .dep
 build
+*.o
+*.d
+*.elf
+*.hex
+test-usb-hid

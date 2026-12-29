@@ -83,8 +83,7 @@ GPTDriver GPTD3;
 static void gpt_lld_handler(GPTDriver *gptp) {
   if (gptp->TIMER->TISR & TIMER_TISR_TIF_Msk) {
     gptp->TIMER->TISR |= TIMER_TISR_TIF_Msk;
-    if (gptp->config->callback)
-      gptp->config->callback(gptp);
+    _gpt_isr_invoke_cb(gptp);
   }
 }
 
@@ -167,32 +166,37 @@ void gpt_lld_start(GPTDriver *gptp) {
     /* Enables the peripheral.*/
 #if NUC123_GPT_USE_TIMER0 == TRUE
     if (&GPTD0 == gptp) {
-      clksel1 &= (~CLK_CLKSEL1_TMR0_S_Msk) | (NUC123_TIMER_CLKSRC_HCLK << CLK_CLKSEL1_TMR0_S_Pos);
+      clksel1 = (clksel1 & ~CLK_CLKSEL1_TMR0_S_Msk) |
+                (NUC123_TIMER_CLKSRC_HCLK << CLK_CLKSEL1_TMR0_S_Pos);
       CLK->APBCLK |= CLK_APBCLK_TMR0_EN_Msk;
       nvicEnableVector(NUC123_TIM1_NUMBER, NUC123_GPT_TIMER0_IRQ_PRIORITY);
     }
 #endif
 #if NUC123_GPT_USE_TIMER1 == TRUE
     if (&GPTD1 == gptp) {
-      clksel1 &= (~CLK_CLKSEL1_TMR1_S_Msk) | (NUC123_TIMER_CLKSRC_HCLK << CLK_CLKSEL1_TMR1_S_Pos);
+      clksel1 = (clksel1 & ~CLK_CLKSEL1_TMR1_S_Msk) |
+                (NUC123_TIMER_CLKSRC_HCLK << CLK_CLKSEL1_TMR1_S_Pos);
       CLK->APBCLK |= CLK_APBCLK_TMR1_EN_Msk;
       nvicEnableVector(NUC123_TIM2_NUMBER, NUC123_GPT_TIMER1_IRQ_PRIORITY);
     }
 #endif
 #if NUC123_GPT_USE_TIMER2 == TRUE
     if (&GPTD2 == gptp) {
-      clksel1 &= (~CLK_CLKSEL1_TMR2_S_Msk) | (NUC123_TIMER_CLKSRC_HCLK << CLK_CLKSEL1_TMR2_S_Pos);
+      clksel1 = (clksel1 & ~CLK_CLKSEL1_TMR2_S_Msk) |
+                (NUC123_TIMER_CLKSRC_HCLK << CLK_CLKSEL1_TMR2_S_Pos);
       CLK->APBCLK |= CLK_APBCLK_TMR2_EN_Msk;
       nvicEnableVector(NUC123_TIM3_NUMBER, NUC123_GPT_TIMER2_IRQ_PRIORITY);
     }
 #endif
 #if NUC123_GPT_USE_TIMER3 == TRUE
     if (&GPTD3 == gptp) {
-      clksel1 &= (~CLK_CLKSEL1_TMR3_S_Msk) | (NUC123_TIMER_CLKSRC_HCLK << CLK_CLKSEL1_TMR3_S_Pos);
+      clksel1 = (clksel1 & ~CLK_CLKSEL1_TMR3_S_Msk) |
+                (NUC123_TIMER_CLKSRC_HCLK << CLK_CLKSEL1_TMR3_S_Pos);
       CLK->APBCLK |= CLK_APBCLK_TMR3_EN_Msk;
       nvicEnableVector(NUC123_TIM4_NUMBER, NUC123_GPT_TIMER3_IRQ_PRIORITY);
     }
 #endif
+    CLK->CLKSEL1 = clksel1;
   }
 
   /* Configures the peripheral.*/
@@ -268,7 +272,7 @@ void gpt_lld_start_timer(GPTDriver *gptp, gptcnt_t interval) {
  * @notapi
  */
 void gpt_lld_stop_timer(GPTDriver *gptp) {
-  gptp->TIMER->TCSR &= (~TIMER_TCSR_CEN_Msk) | (~TIMER_TCSR_IE_Msk);
+  gptp->TIMER->TCSR &= ~(TIMER_TCSR_CEN_Msk | TIMER_TCSR_IE_Msk);
 }
 
 /**
@@ -286,7 +290,7 @@ void gpt_lld_polled_delay(GPTDriver *gptp, gptcnt_t interval) {
   gptp->TIMER->TISR = TIMER_TISR_TIF_Msk | TIMER_TISR_TWF_Msk;
   gptp->TIMER->TCMPR = ((NUC123_HCLK / gptp->config->frequency) * interval) & 0xFFFFFF;
   gptp->TIMER->TCSR = NUC123_TIMER_TCSR_MODE_ONESHOT | TIMER_TCSR_CRST_Msk |
-                      TIMER_TCSR_TDR_EN_Msk | TIMER_TCSR_CEN_Msk | TIMER_TCSR_IE_Msk;
+                      TIMER_TCSR_TDR_EN_Msk | TIMER_TCSR_CEN_Msk;
   while (!(gptp->TIMER->TISR & TIMER_TISR_TIF_Msk))
     ;
 }

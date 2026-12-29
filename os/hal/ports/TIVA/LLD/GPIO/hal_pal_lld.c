@@ -156,10 +156,12 @@
 /* Driver exported variables.                                                */
 /*===========================================================================*/
 
+#if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
 /**
  * @brief   Event records for all GPIO channels.
  */
 palevent_t _pal_events[TIVA_GPIO_PINS];
+#endif
 
 /*===========================================================================*/
 /* Driver local variables and types.                                         */
@@ -177,7 +179,7 @@ palevent_t _pal_events[TIVA_GPIO_PINS];
  */
 static void gpio_init(ioportid_t port, const tiva_gpio_setup_t *config)
 {
-  HWREG(port + GPIO_O_DATA)  = config->data;
+  HWREG(port + GPIO_O_DATA + (0xFF << 2)) = config->data;
   HWREG(port + GPIO_O_DIR)   = config->dir;
   HWREG(port + GPIO_O_AFSEL) = config->afsel;
   HWREG(port + GPIO_O_DR2R)  = config->dr2r;
@@ -283,6 +285,7 @@ static void gpio_irq_enable(void)
 }
 #endif
 
+#if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
 #define gpio_serve_irq(mask, pin, channel) {                                \
                                                                             \
   if ((mask) & (1U << (pin))) {                                         \
@@ -807,6 +810,7 @@ OSAL_IRQ_HANDLER(TIVA_GPIOT_HANDLER)
   OSAL_IRQ_EPILOGUE();
 }
 #endif
+#endif /* PAL_USE_CALLBACKS || PAL_USE_WAIT */
 
 /*===========================================================================*/
 /* Driver exported functions.                                                */
@@ -935,7 +939,7 @@ void _pal_lld_setgroupmode(ioportid_t port, ioportmask_t mask, iomode_t mode)
   uint32_t bit   = 0;
 
   while(TRUE) {
-    uint32_t pctl_mask = (7 << (4 * bit));
+    uint32_t pctl_mask = (0xFU << (4 * bit));
     uint32_t bit_mask = (1 << bit);
 
     if ((mask & 1) != 0) {
@@ -1009,11 +1013,11 @@ void _pal_lld_enablepadevent(ioportid_t port,
     break;
   case PAL_EVENT_MODE_RISING_EDGE:
     HWREG(port + GPIO_O_IBE) &= ~padmask;
-    HWREG(port + GPIO_O_IEV) &= ~padmask;
+    HWREG(port + GPIO_O_IEV) |= padmask;
     break;
   case PAL_EVENT_MODE_FALLING_EDGE:
     HWREG(port + GPIO_O_IBE) &= ~padmask;
-    HWREG(port + GPIO_O_IEV) |= padmask;
+    HWREG(port + GPIO_O_IEV) &= ~padmask;
     break;
   default:
     /* Interrupt is already disabled */

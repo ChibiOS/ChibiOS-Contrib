@@ -280,9 +280,6 @@
 #error "RF_NRF24L01 requires HAL_USE_SPI."
 #endif
 
-#if !(HAL_USE_EXT)
-#error "RF_NRF24L01 requires HAL_USE_EXT."
-#endif
 /*===========================================================================*/
 /* Driver data structures and types.                                         */
 /*===========================================================================*/
@@ -395,7 +392,7 @@ typedef  enum {
  * @details This type specifies if trasmission must be compatible to receive
  *          from an nRF2401/nRF2402/nRF24E1/nRF24E.
  */
-typedef  bool_t                   NRF24L01_bckwrdcmp_t;
+typedef  bool                     NRF24L01_bckwrdcmp_t;
 
 #if NRF24L01_USE_FEATURE || defined(__doxigen__)
 /**
@@ -458,14 +455,6 @@ typedef struct {
    * @brief Pointer to the SPI configuration .
    */
   const SPIConfig           *spicfg;
-  /**
-   * @brief Pointer to the EXT driver associated to this RF.
-   */
-  EXTDriver                 *extp;
-  /**
-   * @brief EXT configuration.
-   */
-  EXTConfig                 *extcfg;
   /**
    * @brief RF Transceiver auto retransmit count.
    */

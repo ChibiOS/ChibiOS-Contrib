@@ -85,9 +85,7 @@ static PWMConfig pwm_cfg = {
      {PWM_OUTPUT_DISABLED, NULL}
     },
     0,
-#if STM32_PWM_USE_ADVANCED
     0,
-#endif
     0
 };
 

@@ -353,7 +353,7 @@ typedef uint8_t iopadid_t;
  *
  * @notapi
  */
-#define pal_lld_readgroup(port, mask, offset) ((port)->PORT_IN >> offset)
+#define pal_lld_readgroup(port, mask, offset) (((port)->PORT_IN >> (offset)) & (mask))
 
 #define pal_lld_writegroup(port, mask, offset, bits) \
         _pal_lld_writegroup(port, mask, offset, bits)
@@ -372,7 +372,7 @@ typedef uint8_t iopadid_t;
  * @notapi
  */
 #define pal_lld_setgroupmode(port, mask, offset, mode)                      \
-  _pal_lld_setgroupmode(port, mask << offset, mode)
+  _pal_lld_setgroupmode(port, (mask) << (offset), mode)
 /**
  * @brief   Sets a pad logical state to @p PAL_HIGH.
  * @note    The @ref PAL provides a default software implementation of this

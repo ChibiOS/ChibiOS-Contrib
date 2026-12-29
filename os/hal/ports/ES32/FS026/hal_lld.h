@@ -26,7 +26,6 @@
 #ifndef _HAL_LLD_H_
 #define _HAL_LLD_H_
 
-#include "es32_registry.h"
 #include "nvic.h"
 
 /*===========================================================================*/

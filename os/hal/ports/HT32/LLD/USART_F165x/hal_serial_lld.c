@@ -57,11 +57,14 @@ static const SerialConfig default_config = {
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
+/* IER bits.*/
+#define RFTLIE (1U << 0)
+#define TFTLIE (1U << 1)
+
 static void load(SerialDriver *sdp)
 {
 	USART_TypeDef *u = sdp->usart;
 
-#define TFTLIE (1U << 1)
 	u->IER |= TFTLIE;
 }
 
@@ -138,6 +141,7 @@ static void usart_init(SerialDriver *sdp, const SerialConfig *config)
 	u->DLR = (uint32_t)(HT32_CK_USART_FREQUENCY / config->speed); /* XXX */
 	u->LCR = 0x01; /* 8-bit, one stop, no parity */
 	u->FCR = 0x301;
+	u->IER = RFTLIE;
 }
 
 /*===========================================================================*/
@@ -227,14 +231,18 @@ void sd_lld_start(SerialDriver *sdp, const SerialConfig *config) {
 void sd_lld_stop(SerialDriver *sdp) {
 
   if (sdp->state == SD_READY) {
-#if PLATFORM_SERIAL_USE_USART0 == TRUE
+#if HT32_SERIAL_USE_USART0 == TRUE
     if (&SD0 == sdp) {
-
+        sdp->usart->IER = 0;
+        nvicDisableVector(USART0_IRQn);
+        CKCU->APBCCR0 &= ~(1U << 8);
     }
 #endif
-#if PLATFORM_SERIAL_USE_USART1 == TRUE
+#if HT32_SERIAL_USE_USART1 == TRUE
     if (&SD1 == sdp) {
-
+        sdp->usart->IER = 0;
+        nvicDisableVector(USART1_IRQn);
+        CKCU->APBCCR0 &= ~(1U << 9);
     }
 #endif
   }

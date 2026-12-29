@@ -103,6 +103,7 @@ PROJECT = nil
 CHIBIOS = ../../../../ChibiOS
 CHIBIOS_CONTRIB = ../../..
 # Startup files.
+include $(CHIBIOS)/os/license/license.mk
 include $(CHIBIOS_CONTRIB)/os/common/startup/MSP430X/compilers/GCC/mk/startup_msp430fr5xxx.mk
 # HAL-OSAL files (optional).
 include $(CHIBIOS)/os/hal/hal.mk
@@ -113,21 +114,15 @@ include $(CHIBIOS)/os/hal/osal/rt-nil/osal.mk
 include $(CHIBIOS)/os/nil/nil.mk
 include $(CHIBIOS_CONTRIB)/os/common/ports/MSP430X/compilers/GCC/mk/port.mk
 # Other files (optional).
+include $(CHIBIOS)/os/test/test.mk
 include $(CHIBIOS)/test/nil/nil_test.mk
 
 # Define linker script file here
 LDSCRIPT = $(STARTUPLD)/msp430fr6989.ld
 
 # C sources 
-CSRC = $(STARTUPSRC) \
-       $(KERNSRC) \
-       $(PORTSRC) \
-       $(OSALSRC) \
-       $(HALSRC) \
-       $(PLATFORMSRC) \
-       $(BOARDSRC) \
+CSRC = $(ALLCSRC) \
        $(TESTSRC) \
-			 msp_vectors.c \
        main.c
 
 # C++ sources 
@@ -135,12 +130,9 @@ CPPSRC =
 
 # List ASM source files here
 ASMSRC = 
-ASMXSRC = $(STARTUPASM) $(PORTASM) $(OSALASM)
+ASMXSRC = $(ALLXASMSRC)
 
-INCDIR = $(CHIBIOS)/os/license \
-				 $(STARTUPINC) $(KERNINC) $(PORTINC) $(OSALINC) \
-         $(HALINC) $(PLATFORMINC) $(BOARDINC) $(TESTINC) \
-         $(CHIBIOS)/os/various
+INCDIR = $(CONFDIR) $(ALLINC) $(TESTINC)
 
 #
 # Project, sources and paths

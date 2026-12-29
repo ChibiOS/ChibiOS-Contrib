@@ -1,5 +1,5 @@
 # List of the ChibiOS generic FE310 startup files.
-STARTUPSRC = $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-CLIC/compilers/GCC/crt1.c \
+STARTUPSRC = $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-common/compilers/GCC/crt1.c \
              $(CHIBIOS_CONTRIB)/os/common/ext/CMSIS/ES32/ES32VF2264/md/md_utils.c \
              $(CHIBIOS_CONTRIB)/os/common/ext/CMSIS/ES32/ES32VF2264/md/md_crc.c \
              $(CHIBIOS_CONTRIB)/os/common/ext/CMSIS/ES32/ES32VF2264/md/md_rmu.c \
@@ -19,7 +19,7 @@ STARTUPSRC = $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-CLIC/compilers/GCC/crt1.
              $(CHIBIOS_CONTRIB)/os/common/ext/CMSIS/ES32/ES32VF2264/ald/ald_usb.c
 
 STARTUPASM = $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-CLIC/compilers/GCC/crt0.S \
-             $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-CLIC/compilers/GCC/vectors.S
+             $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-common/compilers/GCC/vectors.S
 
 STARTUPINC = $(CHIBIOS)/os/common/portability/GCC \
              $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-CLIC/compilers/GCC \
@@ -30,7 +30,7 @@ STARTUPINC = $(CHIBIOS)/os/common/portability/GCC \
              $(CHIBIOS_CONTRIB)/os/common/ext/CMSIS/ES32/ES32VF2264/ald \
              $(CHIBIOS_CONTRIB)/os/common/ext/CMSIS/ES32/ES32VF2264/ES32VF2264
 
-STARTUPLD  = $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-CLIC/compilers/GCC/ld
+STARTUPLD  = $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-ECLIC/compilers/GCC/ld
 STARTUPLD_CONTRIB  = $(CHIBIOS_CONTRIB)/os/common/startup/RISCV-CLIC/compilers/GCC/ld
 
 # Shared variables

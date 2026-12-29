@@ -49,9 +49,46 @@ palevent_t _pal_events[16];
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
+#if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
+/**
+ * @brief   Serves the pending events of a group of pads.
+ */
+static void pal_lld_serve_exti(uint32_t mask) {
+  uint32_t flags = EXTI->IFM & mask;
+
+  EXTI->ICR = flags;
+  for (uint32_t pad = 0U; flags != 0U; pad++, flags >>= 1U) {
+    if ((flags & 1U) != 0U) {
+      _pal_isr_code(pad);
+    }
+  }
+}
+#endif
+
 /*===========================================================================*/
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
+
+#if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
+/* EXTI 0-1, 2-3 and 4-15.*/
+OSAL_IRQ_HANDLER(Vector54) {
+  OSAL_IRQ_PROLOGUE();
+  pal_lld_serve_exti(0x0003U);
+  OSAL_IRQ_EPILOGUE();
+}
+
+OSAL_IRQ_HANDLER(Vector58) {
+  OSAL_IRQ_PROLOGUE();
+  pal_lld_serve_exti(0x000CU);
+  OSAL_IRQ_EPILOGUE();
+}
+
+OSAL_IRQ_HANDLER(Vector5C) {
+  OSAL_IRQ_PROLOGUE();
+  pal_lld_serve_exti(0xFFF0U);
+  OSAL_IRQ_EPILOGUE();
+}
+#endif
 
 /*===========================================================================*/
 /* Driver exported functions.                                                */
@@ -70,6 +107,10 @@ void _pal_lld_init(void) {
   for (i = 0; i < 16; i++) {
     _pal_init_event(i);
   }
+
+  nvicEnableVector(EXTI_0to1_IRQn, ES32_PAL_EXTI_IRQ_PRIORITY);
+  nvicEnableVector(EXTI_2to3_IRQn, ES32_PAL_EXTI_IRQ_PRIORITY);
+  nvicEnableVector(EXTI_4to15_IRQn, ES32_PAL_EXTI_IRQ_PRIORITY);
 #endif
 }
 
@@ -152,21 +193,15 @@ void _pal_lld_setgroupmode(ioportid_t port,
 void _pal_lld_enablepadevent(ioportid_t port,
                              iopadid_t pad,
                              ioeventmode_t mode) {
+  uint32_t padmask = 1U << pad;
+  uint32_t shift = (pad & 7U) * 4U;
+  uint32_t portidx = ((uint32_t)port - (uint32_t)GPIOA) >> 10U;
+  volatile uint32_t *icfg = (pad < 8U) ? &EXTI->ICFG1 : &EXTI->ICFG2;
 
-  uint32_t padmask, cridx, croff, crmask, portidx;
+  EXTI->IDR = padmask;
 
-  /* Mask of the pad.*/
-  padmask = 1U << (uint32_t)pad;
-
-  if (pad & 3U)
-    NVIC_EnableIRQ((IRQn_Type) EXTI_0to1_IRQn);    /* EXTI_0to1_IRQn interrupt */
-  else if (pad & 0xCU)	
-    NVIC_EnableIRQ((IRQn_Type) EXTI_2to3_IRQn);    /* EXTI_2to3_IRQn interrupt */
-  else if (pad & 0xFFF0U)
-    NVIC_EnableIRQ((IRQn_Type) EXTI_4to15_IRQn);   /* EXTI_4to15_IRQn interrupt */
-
-  /* Clear pending interrupt flag before enable interrupt event */
-  EXTI->ICR = EXTI_IFM;
+  /* Port selection.*/
+  *icfg = (*icfg & ~(15U << shift)) | (portidx << shift);
 
   /* Programming edge registers.*/
   if (mode & PAL_EVENT_MODE_RISING_EDGE)
@@ -178,13 +213,8 @@ void _pal_lld_enablepadevent(ioportid_t port,
   else
     EXTI->FTS &= ~padmask;
 
-  portidx = (((uint32_t)port - (uint32_t)GPIOA) >> 10U) & 0x3U;
-  if (padmask < 8) 
-    EXTI_ICFG1 = (uint32_t)portidx << (pad * 4U);
-  else
-    EXTI_ICFG2 = (uint32_t)portidx << (pad * 4U);
-  
-  EXTI_IER = padmask;
+  EXTI->ICR = padmask;
+  EXTI->IER = padmask;
 }
 
 /**
@@ -197,34 +227,17 @@ void _pal_lld_enablepadevent(ioportid_t port,
  * @notapi
  */
 void _pal_lld_disablepadevent(ioportid_t port, iopadid_t pad) {
-  uint32_t padmask, rtsr1, ftsr1;
+  uint32_t padmask = 1U << pad;
 
-  rts = EXTI->RTS;
-  fts = EXTI->FTS;
+  (void)port;
 
-  /* Mask of the pad.*/
-  padmask = 1U << (uint32_t)pad;
+  EXTI->IDR  = padmask;
+  EXTI->RTS &= ~padmask;
+  EXTI->FTS &= ~padmask;
+  EXTI->ICR  = padmask;
 
-  /* Clear pending interrupt flag before enable interrupt event */
-  EXTI->ICR = EXTI_IFM;
-  EXTI->IDR = padmask;
-
-  if (((pad & 3U) | (EXTI_IER & 3U)) == 0)
-    NVIC_DisableIRQ((IRQn_Type) EXTI_0to1_IRQn);    /* EXTI_0to1_IRQn interrupt */
-  else if (((pad & 0xCU) | (EXTI_IER & 0xCU)) == 0)
-    NVIC_DisableIRQ((IRQn_Type) EXTI_2to3_IRQn);    /* EXTI_2to3_IRQn interrupt */
-  else if ((pad & 0xFFF0U) | (EXTI_IER & 0xFFF0U) == 0)
-    NVIC_DisableIRQ((IRQn_Type) EXTI_4to15_IRQn);   /* EXTI_4to15_IRQn interrupt */
-
-  /* Disabling channel.*/
-  EXTI->RTS  = rts & ~padmask;
-  EXTI->FTS  = fts & ~padmask;
-
-#if PAL_USE_CALLBACKS || PAL_USE_WAIT
   /* Callback cleared and/or thread reset.*/
   _pal_clear_event(pad);
-#endif
-  }
 }
 #endif /* PAL_USE_CALLBACKS || PAL_USE_WAIT */
 #endif /* HAL_USE_PAL == TRUE */

@@ -159,6 +159,7 @@ static msg_t spi_lld_get_dma(SPIDriver *spip, uint8_t rxstream,
     return HAL_RET_NO_RESOURCE;
   }
   spip->dmaTxId = (uint8_t)dmacId;
+  spip->txsource = 0xFFFFFFFFU;
 
   return HAL_RET_SUCCESS;
 }
@@ -538,7 +539,7 @@ msg_t spi_lld_ignore(SPIDriver *spip, size_t n)
 msg_t spi_lld_exchange(SPIDriver *spip, size_t n,
                        const void *txbuf, void *rxbuf)
 {
-  if (spip->config->ctrlb & SERCOM_SPIM_CTRLB_CHSIZE_Msk == SERCOM_SPIM_CTRLB_CHSIZE_9_BIT)
+  if ((spip->config->ctrlb & SERCOM_SPIM_CTRLB_CHSIZE_Msk) == SERCOM_SPIM_CTRLB_CHSIZE_9_BIT)
   {
     dmacChnlSetBtCtrl(spip->dmaTxId, DMAC_BTCTRL_BLOCKACT_INT | DMAC_BTCTRL_BEATSIZE_HWORD | DMAC_BTCTRL_SRCINC_Msk | DMAC_BTCTRL_VALID_Msk);
     dmacChnlSetBtCtrl(spip->dmaRxId, DMAC_BTCTRL_BLOCKACT_INT | DMAC_BTCTRL_BEATSIZE_HWORD | DMAC_BTCTRL_DSTINC_Msk | DMAC_BTCTRL_VALID_Msk);
@@ -573,7 +574,7 @@ msg_t spi_lld_exchange(SPIDriver *spip, size_t n,
  */
 msg_t spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf)
 {
-  if (spip->config->ctrlb & SERCOM_SPIM_CTRLB_CHSIZE_Msk == SERCOM_SPIM_CTRLB_CHSIZE_9_BIT)
+  if ((spip->config->ctrlb & SERCOM_SPIM_CTRLB_CHSIZE_Msk) == SERCOM_SPIM_CTRLB_CHSIZE_9_BIT)
   {
     dmacChnlSetBtCtrl(spip->dmaTxId, DMAC_BTCTRL_BLOCKACT_INT | DMAC_BTCTRL_BEATSIZE_HWORD | DMAC_BTCTRL_SRCINC_Msk | DMAC_BTCTRL_VALID_Msk);
     dmacChnlSetBtCtrl(spip->dmaRxId, DMAC_BTCTRL_BLOCKACT_INT | DMAC_BTCTRL_BEATSIZE_HWORD | DMAC_BTCTRL_VALID_Msk);
@@ -608,7 +609,7 @@ msg_t spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf)
  */
 msg_t spi_lld_receive(SPIDriver *spip, size_t n, void *rxbuf)
 {
-  if (spip->config->ctrlb & SERCOM_SPIM_CTRLB_CHSIZE_Msk == SERCOM_SPIM_CTRLB_CHSIZE_9_BIT)
+  if ((spip->config->ctrlb & SERCOM_SPIM_CTRLB_CHSIZE_Msk) == SERCOM_SPIM_CTRLB_CHSIZE_9_BIT)
   {
     dmacChnlSetBtCtrl(spip->dmaTxId, DMAC_BTCTRL_BLOCKACT_INT | DMAC_BTCTRL_BEATSIZE_HWORD | DMAC_BTCTRL_VALID_Msk);
     dmacChnlSetBtCtrl(spip->dmaRxId, DMAC_BTCTRL_BLOCKACT_INT | DMAC_BTCTRL_BEATSIZE_HWORD | DMAC_BTCTRL_DSTINC_Msk | DMAC_BTCTRL_VALID_Msk);
@@ -666,7 +667,7 @@ msg_t spi_lld_stop_transfer(SPIDriver *spip, size_t *sizep)
  */
 uint16_t spi_lld_polled_exchange(SPIDriver *spip, uint16_t frame)
 {
-  if (spip->config->ctrlb & SERCOM_SPIM_CTRLB_CHSIZE_Msk == SERCOM_SPIM_CTRLB_CHSIZE_9_BIT)
+  if ((spip->config->ctrlb & SERCOM_SPIM_CTRLB_CHSIZE_Msk) == SERCOM_SPIM_CTRLB_CHSIZE_9_BIT)
   {
     volatile uint16_t *dr16p = (volatile uint16_t *)&spip->spi->SERCOM_DATA;
     *dr16p = (uint16_t)frame;

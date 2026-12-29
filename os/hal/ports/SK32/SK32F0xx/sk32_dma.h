@@ -73,7 +73,7 @@
  * @retval false        invalid DMA priority.
  * @retval true         correct DMA priority.
  */
-#define SK32_DMA_IS_VALID_PRIORITY(prio) (((prio) >= 0U) && ((prio) <= 3U))
+#define SK32_DMA_IS_VALID_PRIORITY(prio) ((prio) <= 3U)
 
 /**
  * @brief   Checks if a DMA stream id is within the valid range.
@@ -83,8 +83,7 @@
  * @retval false        invalid DMA channel.
  * @retval true         correct DMA channel.
  */
-#define SK32_DMA_IS_VALID_STREAM(id) (((id) >= 0U) &&                       \
-                                       ((id) < SK32_DMA_STREAMS))
+#define SK32_DMA_IS_VALID_STREAM(id) ((id) < SK32_DMA_STREAMS)
 
 /**
  * @brief   Returns an unique numeric identifier for a DMA stream.

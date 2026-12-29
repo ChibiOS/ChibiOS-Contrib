@@ -166,7 +166,7 @@ OSAL_IRQ_HANDLER(vector29) {
  *
  * @isr
  */
-OSAL_IRQ_HANDLER(Vector9C) {
+OSAL_IRQ_HANDLER(vector42) {
   uint32_t pd;
 
   OSAL_IRQ_PROLOGUE();
@@ -233,10 +233,10 @@ void irqInit(void) {
 
   /* Reset eclic interrupt registers */
   for (int32_t i = 0; i < SOC_INT_MAX; i++){
-    ECLIC->CTRL[0].INTIP = 0;
-    ECLIC->CTRL[0].INTIE = 0;
-    ECLIC->CTRL[0].INTATTR = 0;
-    ECLIC->CTRL[0].INTCTRL = 0;
+    ECLIC->CTRL[i].INTIP = 0;
+    ECLIC->CTRL[i].INTIE = 0;
+    ECLIC->CTRL[i].INTATTR = 0;
+    ECLIC->CTRL[i].INTCTRL = 0;
   }
 
   /* Set 4 bits for interrupt level and 0 bits for priority */

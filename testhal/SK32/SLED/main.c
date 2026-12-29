@@ -125,7 +125,7 @@ int main(void) {
       }
       else {
         /* Fading tail, intensity falls off with distance from the head. */
-        a = (d >= 12U) ? 0U : (uint8_t)(32U - ((uint32_t)d * 32U) / 12U);
+        a = (d >= 12) ? 0U : (uint8_t)(32U - ((uint32_t)d * 32U) / 12U);
         px[0] = (uint8_t)(a * 8U / 32U);        /* G (small)  */
         px[1] = (uint8_t)(a * 24U / 32U);       /* R (medium) */
         px[2] = (uint8_t)(a * 16U / 32U);       /* B (large)  */

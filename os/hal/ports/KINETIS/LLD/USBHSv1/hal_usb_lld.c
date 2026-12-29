@@ -252,7 +252,7 @@ OSAL_IRQ_HANDLER(KINETIS_USB_IRQ_VECTOR) {
   while(istat & USBx_ISTAT_TOKDNE) {
     uint8_t stat = USB0->STAT;
     uint8_t ep = stat >> 4;
-    if(ep > KINETIS_USB_ENDPOINTS) {
+    if(ep >= KINETIS_USB_ENDPOINTS) {
       OSAL_IRQ_EPILOGUE();
       return;
     }
@@ -662,7 +662,7 @@ void usb_lld_set_address(USBDriver *usbp) {
  */
 void usb_lld_init_endpoint(USBDriver *usbp, usbep_t ep) {
 
-  if(ep > KINETIS_USB_ENDPOINTS)
+  if(ep >= KINETIS_USB_ENDPOINTS)
     return;
 
   const USBEndpointConfig *epc = usbp->epc[ep];

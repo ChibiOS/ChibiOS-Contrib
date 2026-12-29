@@ -1000,7 +1000,7 @@
 #define SYS_ALT_MFP1_PF3_I2C0_SCL                         (0x2UL << SYS_ALT_MFP1_PF3_MFP1_Pos)
 
 /* ADC7 */
-#define SYS_GPF_MFP_PF3_ADC7                              (SYS_GPF_MFP_GPF_MFP3_Msk
+#define SYS_GPF_MFP_PF3_ADC7                              SYS_GPF_MFP_GPF_MFP3_Msk
 #define SYS_ALT_MFP_PF3_ADC7                              NULL
 #define SYS_ALT_MFP1_PF3_ADC7                             (0x03ul << SYS_ALT_MFP1_PF3_MFP1_Pos)
 

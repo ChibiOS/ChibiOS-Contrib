@@ -136,6 +136,8 @@ msg_t rng_lld_write(RNGDriver *rngp, uint8_t *buf, size_t n,
   NRF_RNG_Type *rng = rngp->rng;
   size_t i;
 
+  (void)timeout;
+
   for (i = 0 ; i < n ; i++) {
     /* Wait for byte ready
      * It take about 677µs to generate a new byte, not sure if

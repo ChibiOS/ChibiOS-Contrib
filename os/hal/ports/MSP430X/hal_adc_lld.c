@@ -249,7 +249,7 @@ void adc_lld_start_conversion(ADCDriver * adcp) {
   adcp->regs->ctl[1] |= ADC12CONSEQ0;
 
   /* set resolution */
-  adcp->regs->ctl[2] |= adcp->grpp->res;
+  adcp->regs->ctl[2] = (adcp->regs->ctl[2] & ~ADC12RES_3) | adcp->grpp->res;
   /* start from MEM0 */
   adcp->regs->ctl[3] &= ~(ADC12CSTARTADD_31);
 

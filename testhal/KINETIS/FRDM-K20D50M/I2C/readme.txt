@@ -15,6 +15,5 @@ If no answer or invalid answer is received the RED led will blink.
 
 ** Build Procedure **
 
-This test was built using the ARM GCC toolchain available at:
-
-https://launchpad.net/gcc-arm-embedded
+Run make with an arm-none-eabi GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.

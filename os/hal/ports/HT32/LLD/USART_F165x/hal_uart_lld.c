@@ -125,7 +125,7 @@ void uart_lld_init(void) {
 #endif
 
     /* Peripheral initialization. */
-    CKCU->GCFGR = (CKCU->GCFGR & ~CKCU_GCFGR_URPRE_MASK) | ((HT32_USART_PRESCALER - 1) << 22);
+    CKCU->GCFGR = (CKCU->GCFGR & ~CKCU_GCFGR_URPRE_MASK) | ((HT32_USART_PRESCALER - 1) << 20);
 }
 
 /**
@@ -139,7 +139,7 @@ void uart_lld_start(UARTDriver *uartp) {
     if (uartp->state == UART_STOP) {
         /* Enables the peripheral.*/
 #if HT32_UART_USE_UART0 == TRUE
-        if (&UARTD1 == uartp) {
+        if (&UARTD0 == uartp) {
             CKCU->APBCCR0 |= CKCU_APBCCR0_UR0EN;
             nvicEnableVector(UART0_IRQn, HT32_UART0_IRQ_PRIORITY);
         }
@@ -168,8 +168,8 @@ void uart_lld_start(UARTDriver *uartp) {
     uartp->UART->FCR = uartp->config->fcr;
     uartp->UART->LCR = uartp->config->lcr;
     uartp->UART->MDR = uartp->config->mdr;
-    // baud = ck_ahb / dlr value
-    uartp->UART->DLR = HT32_CK_AHB_FREQUENCY / uartp->config->baud;
+    // baud = ck_usart / dlr value
+    uartp->UART->DLR = HT32_CK_USART_FREQUENCY / uartp->config->baud;
 }
 
 /**

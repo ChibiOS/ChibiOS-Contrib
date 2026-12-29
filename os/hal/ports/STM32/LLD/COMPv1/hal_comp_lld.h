@@ -189,9 +189,9 @@
 #define STM32_COMP2_IRQn COMP1_2_3_IRQn
 #define STM32_COMP4_IRQn COMP4_5_6_IRQn
 #define STM32_COMP6_IRQn COMP4_5_6_IRQn
-#define STM32_COMP2_HANDLER COMP1_2_3_IRQHandler
-#define STM32_COMP4_HANDLER COMP4_5_6_IRQHandler
-#define STM32_COMP6_HANDLER COMP4_5_6_IRQHandler
+#define STM32_COMP2_HANDLER Vector140
+#define STM32_COMP4_HANDLER Vector144
+#define STM32_COMP6_HANDLER Vector144
 
 #elif defined(STM32F302xc) || defined(STM32F302xe)
 #define STM32_HAS_COMP1 TRUE
@@ -206,10 +206,10 @@
 #define STM32_COMP2_IRQn COMP1_2_3_IRQn
 #define STM32_COMP4_IRQn COMP4_5_6_IRQn
 #define STM32_COMP6_IRQn COMP4_5_6_IRQn
-#define STM32_COMP1_HANDLER COMP1_2_3_IRQHandler
-#define STM32_COMP2_HANDLER COMP1_2_3_IRQHandler
-#define STM32_COMP4_HANDLER COMP4_5_6_IRQHandler
-#define STM32_COMP6_HANDLER COMP4_5_6_IRQHandler
+#define STM32_COMP1_HANDLER Vector140
+#define STM32_COMP2_HANDLER Vector140
+#define STM32_COMP4_HANDLER Vector144
+#define STM32_COMP6_HANDLER Vector144
 
 #elif defined(STM32F303xC) || defined(STM32F303xE) || defined(STM32F358xx) || defined(STM32F398xx)
 #define STM32_HAS_COMP1 TRUE
@@ -227,12 +227,12 @@
 #define STM32_COMP5_IRQn COMP4_5_6_IRQn
 #define STM32_COMP6_IRQn COMP4_5_6_IRQn
 #define STM32_COMP7_IRQn COMP7_IRQn
-#define STM32_COMP1_HANDLER COMP1_2_3_IRQHandler
-#define STM32_COMP2_HANDLER COMP1_2_3_IRQHandler
-#define STM32_COMP3_HANDLER COMP1_2_3_IRQHandler
-#define STM32_COMP4_HANDLER COMP4_5_6_IRQHandler
-#define STM32_COMP5_HANDLER COMP4_5_6_IRQHandler
-#define STM32_COMP6_HANDLER COMP4_5_6_IRQHandler
+#define STM32_COMP1_HANDLER Vector140
+#define STM32_COMP2_HANDLER Vector140
+#define STM32_COMP3_HANDLER Vector140
+#define STM32_COMP4_HANDLER Vector144
+#define STM32_COMP5_HANDLER Vector144
+#define STM32_COMP6_HANDLER Vector144
 #define STM32_COMP7_HANDLER Vector148
 
 #elif defined(STM32F373xx) || defined(STM32F378xx) || defined(STM32L1XX) || defined(STM32L4XX)
@@ -246,8 +246,13 @@
 
 #define STM32_COMP1_IRQn COMP_IRQn
 #define STM32_COMP2_IRQn COMP_IRQn
-#define STM32_COMP1_HANDLER COMP1_2_3_IRQHandler
-#define STM32_COMP2_HANDLER COMP1_2_3_IRQHandler
+#if defined(STM32L1XX)
+#define STM32_COMP1_HANDLER Vector98
+#define STM32_COMP2_HANDLER Vector98
+#else
+#define STM32_COMP1_HANDLER Vector140
+#define STM32_COMP2_HANDLER Vector140
+#endif
 
 #elif defined(STM32L011xx) || defined(STM32L021xx) || defined(STM32L031xx) \
    || defined(STM32L041xx) || defined(STM32L051xx) || defined(STM32L052xx) || defined(STM32L053xx) \
@@ -266,8 +271,9 @@
 
 #define STM32_COMP1_IRQn ADC1_COMP_IRQn
 #define STM32_COMP2_IRQn ADC1_COMP_IRQn
-#define STM32_COMP1_HANDLER COMP1_2_3_IRQHandler
-#define STM32_COMP2_HANDLER COMP1_2_3_IRQHandler
+/* Vector shared with the ADC.*/
+#define STM32_COMP1_HANDLER Vector70
+#define STM32_COMP2_HANDLER Vector70
 
 #else
 #define STM32_HAS_COMP1 FALSE
@@ -403,7 +409,7 @@
 
 #if !STM32_COMP_USE_COMP1 && !STM32_COMP_USE_COMP2 &&                         \
     !STM32_COMP_USE_COMP3 && !STM32_COMP_USE_COMP4 &&                         \
-    !STM32_COMP_USE_COMP6 && !STM32_COMP_USE_COMP6 &&                         \
+    !STM32_COMP_USE_COMP5 && !STM32_COMP_USE_COMP6 &&                         \
     !STM32_COMP_USE_COMP7
 #error "COMP driver activated but no COMP peripheral assigned"
 #endif

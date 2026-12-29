@@ -146,20 +146,19 @@ static size_t usb_packet_receive(USBDriver *usbp, usbep_t ep) {
   USBOutEndpointState *osp = usbp->epc[ep]->out_state;
   uint32_t n = (USB_EPLIST->entry[4 * ep] & EPLIST_ENTRY_NBYTES_MASK) >> EPLIST_ENTRY_NBYTES_POS;
   n = epcp->out_maxsize - n;
-
-  /* Reads the packet into the defined buffer. The host can send a full
-     packet when less room is left, the excess is discarded.*/
-  const uint32_t m = n < osp->rxsize ? n : osp->rxsize;
-
-  if (osp->rxbuf != NULL && m > 0) {
-    memcpy(osp->rxbuf, usbp->epn_buffer[ep * 2], m);
-    osp->rxbuf += m;
+  if (n > osp->rxsize) {
+    /* More data than requested, the excess is discarded.*/
+    n = osp->rxsize;
+  }
+  if (osp->rxbuf != NULL && n > 0) {
+    memcpy(osp->rxbuf, usbp->epn_buffer[ep * 2], n);
+    osp->rxbuf += n;
   }
 
   if (osp->rxpkts > 0)
     osp->rxpkts -= 1;
-  osp->rxcnt += m;
-  osp->rxsize -= m;
+  osp->rxcnt += n;
+  osp->rxsize -= n;
 
   USB_EPLIST->entry[4 * ep] &= ~(0x3FFFFFF | EPLIST_ENTRY_STALL | EPLIST_ENTRY_ACTIVE);
   if (osp->rxsize > 0) {
@@ -183,7 +182,7 @@ OSAL_IRQ_HANDLER(LPC_USB_IRQ_VECTOR) {
   USBDriver *usbp = &USBD1;
 
   uint32_t isr = (LPC_USB->INTSTAT & LPC_USB->INTEN);
-  LPC_USB->INTSTAT &= 0xFFFFFFFF; // Clear Flags
+  LPC_USB->INTSTAT = isr; // Clear the served flags
   #define devstat   (LPC_USB->DEVCMDSTAT)
 
   // SOF
@@ -478,10 +477,10 @@ void usb_lld_disable_endpoints(USBDriver *usbp) {
   while (LPC_USB->EPSKIP) {}
   for (int i = 1; i < 5; ++i) // 4 EPs needs to be disabled, EP0 can't
   {
-    USB_EPLIST->entry[i * 4] &= ~EP_STATUS_ACTIVE;
-    USB_EPLIST->entry[i * 4] |= EP_STATUS_DISABLED;
-    USB_EPLIST->entry[i * 4 + 2] &= ~EP_STATUS_ACTIVE;
-    USB_EPLIST->entry[i * 4 + 2] |= EP_STATUS_DISABLED;
+    USB_EPLIST->entry[i * 4] &= ~EPLIST_ENTRY_ACTIVE;
+    USB_EPLIST->entry[i * 4] |= EPLIST_ENTRY_DISABLE;
+    USB_EPLIST->entry[i * 4 + 2] &= ~EPLIST_ENTRY_ACTIVE;
+    USB_EPLIST->entry[i * 4 + 2] |= EPLIST_ENTRY_DISABLE;
   }
 }
 

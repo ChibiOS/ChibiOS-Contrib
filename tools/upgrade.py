@@ -1,159 +1,147 @@
-#!/usr/bin/python3
-# -*- coding: utf-8 -*-
-__author__ = 'Fabien Poussin'
-__version__ = '0.1'
+#!/usr/bin/env python3
+"""Upgrade ChibiOS configuration files to the current templates.
 
-import os
+Regenerates chconf.h, halconf.h and STM32 mcuconf.h files from the templates of
+a ChibiOS tree, keeping the values set by each project.
+"""
+
 import argparse
+import re
+import sys
+from pathlib import Path
+
+NAMES = ('chconf.h', 'halconf.h', 'mcuconf.h')
+
+# A whole #define, including continuation lines.
+DEFINE = re.compile(
+    r'^(?P<head>[ \t]*#[ \t]*define[ \t]+(?P<name>\w+)(?:\([^)\n]*\))?)'
+    r'(?P<value>(?:[^\n]*\\\n)*[^\n]*)$', re.M)
+INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]+\S+', re.M)
+# Settings owned by ChibiOS, dropped when they are no longer in the template.
+OWNED = re.compile(r'_?CH_(CFG|DBG)_|_CHIBIOS_|(MMC|SPI|SIO|SERIAL|I2C|ADC|CAN)_')
 
 
-verbose = False
+def defines(text):
+    return {m['name']: m for m in DEFINE.finditer(text)}
 
 
-def find(name, path):
-    ret = []
-    for root, dirs, files in os.walk(path):
-        for f in files:
-            if f == name:
-                ret.append(os.path.abspath(os.path.join(root, f)))
-    return ret
+def render_ftl(text, header):
+    """Render a FreeMarker configuration template with its default values."""
+    text = re.sub(r'\[#--.*?--\]\n?', '', text, flags=re.S)
+    text = re.sub(r'\$\{doc\.\w+!+"((?:[^"\\]|\\.)*)"\}',
+                  lambda m: m[1].replace('\\"', '"'), text)
+    text = re.sub(r'/\*\n\[@license[^\n]*\n\*/', lambda _: header, text)
+    text = re.sub(r'^\[[#@][^\n]*\]\n', '', text, flags=re.M)
+    if '${' in text or re.search(r'^\[/?[#@]', text, re.M):
+        raise ValueError('unsupported FreeMarker syntax')
+    return text.lstrip('\n')
 
 
-def is_nil(path):
-    with open(path, 'r') as f:
-        for l in f.readlines()[:100]:
-            if l.startswith('#define') and '_CHIBIOS_NIL_CONF_' in l:
-                return True
-    return False
+class Templates:
+    def __init__(self, chibios):
+        def load(path):
+            return (chibios / path).read_text(encoding='utf-8')
+
+        self.rt = load('os/rt/templates/chconf.h')
+        self.nil = load('os/nil/templates/chconf.h')
+        self.hal = load('os/hal/templates/halconf.h')
+        header = re.match(r'/\*.*?\*/', self.hal, re.S)[0]
+        self.mcu = []
+        conf = chibios / 'tools/ftl/processors/conf'
+        for path in sorted(conf.glob('mcuconf_*/mcuconf.h.ftl')):
+            text = render_ftl(path.read_text(encoding='utf-8'), header)
+            self.mcu.append((self.mcu_ids(text), text))
+
+    @staticmethod
+    def mcu_ids(text):
+        """Device names, without the family wide one such as STM32F4xx."""
+        ids = re.findall(r'^#define[ \t]+(\w+)_MCUCONF\b', text, re.M)
+        return {i for i in ids if not re.fullmatch(r'STM32\w\wxx', i)}
+
+    def find(self, name, text):
+        if name == 'halconf.h':
+            return self.hal
+        if name == 'chconf.h':
+            return self.nil if '_CHIBIOS_NIL_CONF_' in text else self.rt
+        ids = self.mcu_ids(text)
+        best = max(self.mcu, key=lambda t: len(t[0] & ids), default=(set(), None))
+        return best[1] if best[0] & ids else None
 
 
-def get_values(path):
-    values = {}
-    with open(path, 'r') as f:
-        continuation = None
-        line_num = 0
-        for l in f.readlines():
-            if l.startswith('#define') or continuation != None:
-                if continuation is None:
-                    words = l.split(' ')
-                    if len(words) > 2:
-                        defname = words[1]
-                        defval = ' '.join(words[2:])
-                        values[defname] = {'data': [defval], 'pos': line_num, 'offset': 0}
-                    else:
-                        line_num += 1
-                        continue
-                else:
-                    values[continuation]['data'].append(l)
-                # multi line define
-                if l.rstrip().endswith('\\') and continuation is None:
-                    continuation = defname
-                # one line define
-                elif not l.rstrip().endswith('\\'):
-                    continuation = None
-            line_num += 1
-    return values
+def upgrade(text, template):
+    """Return the template with the values of text, and the dropped names."""
+    old, new = defines(text), defines(template)
+
+    def keep_value(match):
+        prev = old.get(match['name'])
+        if prev is None or not prev['value'].strip() or not match['value'].strip():
+            return match[0]
+        if prev['value'].split() == match['value'].split():
+            return match[0]
+        if '\\\n' in prev['value'] or '\\\n' in match['value']:
+            return prev[0]
+        pad = re.match(r'[ \t]*', match['value'])[0]
+        return match['head'] + pad + prev['value'].strip()
+
+    out = DEFINE.sub(keep_value, template)
+
+    extra, dropped = [], []
+    for name, match in old.items():
+        if name in new or not match['value'].strip():
+            continue
+        if OWNED.match(name) or name.startswith('STM32_'):
+            dropped.append(name)
+        else:
+            extra.append(match[0])
+    present = {' '.join(i.split()) for i in INCLUDE.findall(template)}
+    extra += [i for i in INCLUDE.findall(text) if ' '.join(i.split()) not in present]
+    if extra:
+        end = out.rindex('#endif')
+        out = out[:end] + '\n'.join(extra) + '\n\n' + out[end:]
+    return out, dropped
 
 
-def set_values(from_, to_):
-    offset = 0
-    for k in from_:
-        if k in to_:
-            to_[k]['offset'] = offset
-            curr_offset = len(from_[k]['data']) - len(to_[k]['data'])
-            if curr_offset != 0 and verbose:
-                print(k, 'offset:', curr_offset)
-            to_[k]['data'] = from_[k]['data']
-            offset += curr_offset
-        elif verbose:
-            print('Missing:', k)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('-p', '--path', type=Path, required=True, action='append',
+                        help='project folder or configuration file, can be repeated')
+    parser.add_argument('-c', '--chibios', type=Path, required=True, help='ChibiOS folder')
+    parser.add_argument('-n', '--check', action='store_true',
+                        help='only list the outdated files, exit with 1 if there are any')
+    parser.add_argument('-v', '--verbose', action='store_true', help='list the dropped settings')
+    args = parser.parse_args()
 
+    if not (args.chibios / 'os/hal/templates/halconf.h').is_file():
+        parser.error('not a ChibiOS folder: {}'.format(args.chibios))
+    templates = Templates(args.chibios)
 
-def write_changes(path, source, values):
-    with open(source, 'r') as f:
-        file_lines = f.readlines()
-
-        lines = {}
-        for v in get_values(source).values():
-            lines[v['pos']] = len(v['data'])
-
-        # Delete all defines starting from bottom
-        for l in reversed(tuple(lines.keys())):
-            size = lines[l]
-            del file_lines[l:l+size]
-
-        # Find last #endif to add our #include
-        if 'halconf.h' in source:
-            l_num = 0
-            for l in reversed(file_lines):
-                l_num += 1
-                if l.startswith('#endif'):
-                    break
-            file_lines.insert(-l_num, '#include "halconf_community.h"\n\n')
-
-        for v in values.keys():
-            size = len(values[v]['data'])
-            pos = values[v]['pos']
-            file_lines.insert(pos, '#define {0} {1}'.format(v, values[v]['data'][0]))
-            if not file_lines[pos].endswith('\n'):
-                file_lines[pos] += '\n'
-            if size > 1:
-                for i in range(size)[1:]:
-                    file_lines.insert(pos+i, values[v]['data'][i])
-                    if not file_lines[pos+i].endswith('\n'):
-                        file_lines[pos+i] += '\n'
-
-    with open(path, 'w') as f:
-        f.write(''.join(file_lines))
+    outdated = 0
+    for root in args.path:
+        files = [root] if root.is_file() else sorted(
+            f for f in root.rglob('*.h') if f.name in NAMES)
+        for path in files:
+            raw = path.read_bytes().decode('utf-8')
+            text = raw.replace('\r\n', '\n')
+            if not text.strip():
+                continue
+            template = templates.find(path.name, text)
+            if template is None:
+                if args.verbose:
+                    print('no template:', path)
+                continue
+            out, dropped = upgrade(text, template)
+            if out == text:
+                continue
+            outdated += 1
+            print('outdated:' if args.check else 'updated:', path)
+            if args.verbose and dropped:
+                print('  dropped:', ' '.join(dropped))
+            if not args.check:
+                if '\r\n' in raw:
+                    out = out.replace('\n', '\r\n')
+                path.write_bytes(out.encode('utf-8'))
+    return 1 if args.check and outdated else 0
 
 
 if __name__ == '__main__':
-
-    parser = argparse.ArgumentParser(description='Project upgrade script for ChibiOS')
-    parser.add_argument('-p', '--path', dest='path', help='Where project files are located', required=True)
-    parser.add_argument('-c', '--chibios', dest='chpath', help='Where ChibiOS is located', required=True)
-    parser.add_argument('-v', '--verbose', dest='verbose', action='store_true')
-    args = parser.parse_args()
-
-    verbose = args.verbose
-
-    if not os.path.exists(args.chpath):
-        print('Invalid Chibios path', args.chpath)
-        exit(1)
-
-    new_chconf = os.path.abspath('{}/os/rt/templates/chconf.h'.format(args.chpath))
-    new_nilconf = os.path.abspath('{}/os/nil/templates/chconf.h'.format(args.chpath))
-    new_halconf = os.path.abspath('{}/os/hal/templates/halconf.h'.format(args.chpath))
-
-    new_chconf_values = get_values(new_chconf)
-    new_nilconf_values = get_values(new_nilconf)
-    new_halconf_values = get_values(new_halconf)
-
-    chconf_files = find('chconf.h', args.path)
-    halconf_files = find('halconf.h', args.path)
-
-    for c in chconf_files:
-        values = get_values(c)
-        if verbose:
-            print(c)
-            for k, v in values.items():
-                print(k, v)
-        if is_nil(c):
-            new_format = new_nilconf_values.copy()
-            set_values(values, new_format)
-            write_changes(c, new_nilconf, new_format)
-        else:
-            new_format = new_chconf_values.copy()
-            set_values(values, new_format)
-            write_changes(c, new_chconf, new_format)
-
-    for h in halconf_files:
-        values = get_values(h)
-        if verbose:
-            print(h)
-            for k, v in values.items():
-                print(k, v)
-        new_format = new_halconf_values.copy()
-
-        set_values(values, new_format)
-        write_changes(h, new_halconf, new_format)
+    sys.exit(main())

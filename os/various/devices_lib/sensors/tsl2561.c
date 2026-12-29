@@ -286,7 +286,7 @@ TSL2561_check(TSL2561_drv *drv) {
     uint8_t rx;
 
     msg_t msg;
-    if ((msg = i2c_reg_recv8(TSL2561_REG_ID, &rx)) < MSG_OK)
+    if ((msg = i2c_reg_recv8(TSL2561_COMMAND_BIT | TSL2561_REG_ID, &rx)) < MSG_OK)
 	return msg;
     if (!(rx & 0x0A))
 	return SENSOR_NOTFOUND;

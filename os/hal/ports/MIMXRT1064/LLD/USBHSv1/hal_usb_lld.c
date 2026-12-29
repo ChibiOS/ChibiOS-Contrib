@@ -254,7 +254,7 @@ void usb_lld_start(USBDriver *usbp) {
  * @notapi
  */
 void usb_lld_stop(USBDriver *usbp) {
-  if (usbp->state == USB_STOP) {
+  if (usbp->state != USB_STOP) {
 #if MIMXRT1064_USB_USE_USB1
     if (&USBD1 == usbp) {
       printf_debug("usb_lld_stop()");

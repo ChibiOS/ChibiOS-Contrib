@@ -65,11 +65,10 @@ static memcpy_dma_engine_t engine;
  *
  */
 void memcpy_dma_start(void) {
-  bool b;
 
-  engine.dma = STM32_DMA_STREAM(STM32_MEMCPY_DMA_STREAM);
-  b = dmaStreamAlloc(engine.dma, STM32_MEMCPY_DMA_PRIORITY, NULL, NULL);
-  osalDbgAssert(!b, "stream already allocated");
+  engine.dma = dmaStreamAlloc(STM32_MEMCPY_DMA_STREAM,
+                              STM32_MEMCPY_DMA_PRIORITY, NULL, NULL);
+  osalDbgAssert(engine.dma != NULL, "unable to allocate stream");
 }
 
 /*

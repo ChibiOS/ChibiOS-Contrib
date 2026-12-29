@@ -511,7 +511,7 @@ static uint8_t _find_address(USBHDriver *host) {
 
 static void _free_address(USBHDriver *host, uint8_t addr) {
 	uinfof("Free address %d", addr);
-	host->address_bitmap[addr / 8] &= ~(1 << ((addr - 1) & 7));
+	host->address_bitmap[(addr - 1) / 8] &= ~(1 << ((addr - 1) & 7));
 }
 
 static void _device_initialize(usbh_device_t *dev, usbh_devspeed_t speed) {
@@ -791,8 +791,8 @@ bool usbhDeviceReadString(usbh_device_t *dev, char *dest, uint8_t size,
 		return HAL_SUCCESS;
 
 	uint8_t nchars = desc->bLength / 2;		/* including the trailing 0 */
-	if (size < nchars)
-		nchars = size;
+	if ((size / 2) < nchars)
+		nchars = size / 2;
 
 	char *src = (char *)&desc->wData[0];
 	while (--nchars) {

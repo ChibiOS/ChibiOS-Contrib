@@ -33,6 +33,8 @@
 #include "hal.h"
 #include "hal_kbcu_lld.h"
 
+#include "hal_kbcu_lld.h"
+
 #if HAL_USE_KBCU || defined(__DOXYGEN__)
 
 /* The KBCU driver allocates a DMA1 channel for the RGB (LED) burst, so the
@@ -120,6 +122,10 @@ OSAL_IRQ_HANDLER(SK32_KBCU_HANDLER) {
 
   if (KBCU->SR & KBCU_SR_FRAMEF) {
     KBCU->SR &= ~KBCU_SR_FRAMEF;
+  }
+
+  if (KBCU->SR & KBCU_SR_COLF) {
+    KBCU->SR &= ~KBCU_SR_COLF;
   }
 
   if (KBCU->SR & KBCU_SR_KEYF) {

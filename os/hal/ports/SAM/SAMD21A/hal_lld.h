@@ -78,8 +78,8 @@
 /**
  * @brief   Enables or disables the HSI clock source.
  */
-#if !defined(SAM_OSC8_ENABLED) || defined(__DOXYGEN__)
-#define SAM_OSC8_ENABLED                   TRUE
+#if !defined(SAM_OSC8M_ENABLED) || defined(__DOXYGEN__)
+#define SAM_OSC8M_ENABLED                   TRUE
 #endif
 
 /**

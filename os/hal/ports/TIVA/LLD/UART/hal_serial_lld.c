@@ -175,7 +175,7 @@ static void uart_init(SerialDriver *sdp, const SerialConfig *config)
     speed = (speed + 1) / 2;
   }
 
-  if ((config->cc & UART_CC_CS_SYSCLK) == UART_CC_CS_SYSCLK) {
+  if ((config->cc & UART_CC_CS_M) == UART_CC_CS_SYSCLK) {
     /* UART is clocked using the SYSCLK.*/
     clock_source = TIVA_SYSCLK * 8;
   }
