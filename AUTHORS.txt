@@ -46,3 +46,7 @@ Belonit
 https://github.com/Belonit
 ARMv8-M Baseline core port
 Nuvoton M251/M252 platform port
+
+Ricardo Arcos
+https://github.com/rarcos
+INGCHIPS ING916 port

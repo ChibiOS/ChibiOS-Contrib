@@ -37,6 +37,8 @@ jobs:
           paths: >-
             testhal/AT32 demos/AT32 testhal/ES32 demos/ES32/ES32F0283 demos/ES32/FS026 testhal/HT32 demos/HT32
             testhal/NUMICRO demos/NUMICRO testhal/SK32 demos/SK32 testhal/SN32 testhal/WB32 demos/WB32
+        - name: INGCHIPS
+          paths: testhal/INGCHIPS demos/INGCHIPS
         - name: RISC-V
           riscv: true
           paths: demos/GD32VF103 demos/ES32/ES32VF2264
