@@ -241,17 +241,10 @@ static msg_t i2c_write_byte(I2CDriver *i2cp, uint8_t byte) {
 
   CHECK_ERROR(i2c_check_timeout(i2cp));
 
-#if (SW_I2C_USE_OPENDRAIN == TRUE) || defined(__DOXYGEN__)
   uint8_t mask;
   for (mask = 0x80U; mask > 0U; mask >>= 1U) {
     CHECK_ERROR(i2c_write_bit(i2cp, (byte & mask) != 0));
   }
-#else
-  for(uint8_t i = 0; i < 8; i++) {
-    unsigned bit = ((0x80U >> i) & byte);
-    CHECK_ERROR(i2c_write_bit(i2cp, bit));
-  }
-#endif
   msg = i2c_read_bit(i2cp);
   CHECK_ERROR(msg);
 
@@ -357,10 +350,9 @@ void i2c_lld_start(I2CDriver *i2cp) {
   palSetLineMode(i2cp->config->sda, PAL_MODE_OUTPUT_PUSHPULL);
   palSetLineMode(i2cp->config->scl, PAL_MODE_OUTPUT_PUSHPULL);
 #else
+  /* The board configures the pins as open-drain.*/
   palSetLine(i2cp->config->sda);
   palSetLine(i2cp->config->scl);
-  palSetLineMode(i2cp->config->sda, PAL_MODE_OUTPUT_OPENDRAIN);
-  palSetLineMode(i2cp->config->scl, PAL_MODE_OUTPUT_OPENDRAIN);
 #endif
 }
 
