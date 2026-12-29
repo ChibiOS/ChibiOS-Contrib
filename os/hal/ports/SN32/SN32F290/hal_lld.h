@@ -103,11 +103,11 @@
 #endif
 
 #if !defined(SN32_LVDRSTLVL) || defined(__DOXYGEN__)
-#define SN32_LVDRSTLVL                  SN32_LVD_LEVEL_2_40V
+#define SN32_LVDRSTLVL                  SN32_LVD_LEVEL_2_70V
 #endif
 
 #if !defined(SN32_LVDINTLVL) || defined(__DOXYGEN__)
-#define SN32_LVDINTLVL                  SN32_LVD_LEVEL_2_40V
+#define SN32_LVDINTLVL                  SN32_LVD_LEVEL_2_70V
 #endif
 
 #if !defined(SN32_LVDRSTEN) || defined(__DOXYGEN__)
