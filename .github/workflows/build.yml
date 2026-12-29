@@ -18,6 +18,8 @@ env:
   CH_PATH: ${{ github.workspace }}/ChibiOS
   CHC_PATH: ${{ github.workspace }}/ChibiOS-Contrib
   RISCV_VER: 15.2.0-1
+  PPCVLE_VER: 4.9.4-2017.R1-UP2-1
+  PPCVLE_SHA256: ed838c7699297a26408dfc464c5b012eb0dc6256cce7220526a5c42b57479b59
 
 jobs:
   projects:
@@ -60,12 +62,17 @@ jobs:
         curl -sSfL https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v$RISCV_VER/$name-linux-x64.tar.gz | tar xz -C $RUNNER_TEMP
         echo "$RUNNER_TEMP/$name/bin" >> $GITHUB_PATH
         echo "TRGT=riscv-none-elf-" >> $GITHUB_ENV
-    - name: install the PowerPC toolchain
+    # The mainline GCC is used for Book-E, it does not support VLE.
+    - name: install the PowerPC toolchains
       if: ${{ matrix.ppc }}
       run: |
         sudo apt-get update
         sudo apt-get install -y gcc-powerpc-linux-gnu
-        echo "TRGT=powerpc-linux-gnu-" >> $GITHUB_ENV
+        name=gcc-${PPCVLE_VER%%-*}-powerpc-eabivle
+        curl -sSfL -o $RUNNER_TEMP/vle.tar.xz https://github.com/redballoonsecurity/ppc-vle-toolchain/releases/download/ppcvle-$PPCVLE_VER/$name-x86_64-linux.tar.xz
+        echo "$PPCVLE_SHA256  $RUNNER_TEMP/vle.tar.xz" | sha256sum -c
+        tar xJf $RUNNER_TEMP/vle.tar.xz -C $RUNNER_TEMP
+        echo "$RUNNER_TEMP/$name/bin" >> $GITHUB_PATH
     - name: download ChibiOS
       run: |
         mkdir -p $CH_PATH
@@ -79,6 +86,15 @@ jobs:
     - name: build
       working-directory: ChibiOS-Contrib
       run: tools/chbuild.sh ${{ matrix.paths }}
+    - name: build the VLE and RAM variants
+      if: ${{ matrix.ppc }}
+      working-directory: ChibiOS-Contrib
+      env:
+        CH_CLEAN: 1
+      run: |
+        USE_GRAM=yes tools/chbuild.sh ${{ matrix.paths }}
+        USE_VLE=yes tools/chbuild.sh ${{ matrix.paths }}
+        USE_VLE=yes USE_GRAM=yes tools/chbuild.sh ${{ matrix.paths }}
 
   # Single status check required by the branch protection.
   build:
