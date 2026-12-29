@@ -200,6 +200,13 @@ typedef uint32_t iomode_t;
 typedef uint32_t ioline_t;
 
 /**
+ * @brief   IRQ priority of the pad events.
+ */
+#if !defined(ES32_PAL_EXTI_IRQ_PRIORITY) || defined(__DOXYGEN__)
+#define ES32_PAL_EXTI_IRQ_PRIORITY     3
+#endif
+
+/**
  * @brief   Type of an event mode.
  */
 typedef uint32_t ioeventmode_t;
@@ -415,7 +422,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_ispadeventenabled(port, pad)                                \
-  (bool)((EXTI->IFM & (1U << (uint32_t)pad)) != 0U)
+  (bool)((EXTI->IVS & (1U << (uint32_t)(pad))) != 0U)
 
 #if !defined(__DOXYGEN__)
 #if (PAL_USE_WAIT == TRUE) || (PAL_USE_CALLBACKS == TRUE)

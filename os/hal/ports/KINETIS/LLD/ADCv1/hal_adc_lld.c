@@ -104,10 +104,12 @@ OSAL_IRQ_HANDLER(KINETIS_ADC0_IRQ_VECTOR) {
 
   /*  At the end of the buffer then we may be finished */
   if (adcp->current_index == adcp->number_of_samples) {
-    /* We are never finished in circular mode */
-    more = ADCD1.grpp->circular;
+    bool circular = ADCD1.grpp->circular;
 
     _adc_isr_full_code(&ADCD1);
+
+    /* Finished unless in circular mode and not stopped by the callback.*/
+    more = circular && (ADCD1.grpp != NULL);
 
     adcp->current_index = 0;
 
@@ -191,14 +193,14 @@ void adc_lld_stop(ADCDriver *adcp) {
 
   /* If in ready state then disables the ADC clock.*/
   if (adcp->state == ADC_READY) {
-    SIM->SCGC6 &= ~SIM_SCGC6_ADC0;
-
 #if KINETIS_ADC_USE_ADC0
     if (&ADCD1 == adcp) {
       /* Disable Interrupt, Disable Channel */
       adcp->adc->SC1A = ADCx_SC1n_ADCH(ADCx_SC1n_ADCH_DISABLED);
     }
 #endif
+
+    SIM->SCGC6 &= ~SIM_SCGC6_ADC0;
   }
 }
 
@@ -245,6 +247,9 @@ void adc_lld_start_conversion(ADCDriver *adcp) {
  */
 void adc_lld_stop_conversion(ADCDriver *adcp) {
   const ADCConversionGroup *grpp = adcp->grpp;
+
+  /* Disable Interrupt, Disable Channel */
+  adcp->adc->SC1A = ADCx_SC1n_ADCH(ADCx_SC1n_ADCH_DISABLED);
 
   /* Disable the Bandgap buffer if channel mask includes BANDGAP */
   if (grpp->channel_mask & ADC_BANDGAP) {

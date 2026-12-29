@@ -211,7 +211,7 @@ void comp_lld_init(void) {
  *
  * @isr
  */
-OSAL_IRQ_HANDLER(COMP1_2_3_IRQHandler) {
+OSAL_IRQ_HANDLER(STM32_COMP2_HANDLER) {
   uint32_t pr;
 
   OSAL_IRQ_PROLOGUE();
@@ -242,7 +242,7 @@ OSAL_IRQ_HANDLER(COMP1_2_3_IRQHandler) {
  *
  * @isr
  */
-OSAL_IRQ_HANDLER(COMP4_5_6_IRQHandler) {
+OSAL_IRQ_HANDLER(STM32_COMP4_HANDLER) {
   uint32_t pr;
 
   OSAL_IRQ_PROLOGUE();
@@ -276,13 +276,13 @@ OSAL_IRQ_HANDLER(COMP4_5_6_IRQHandler) {
  *
  * @isr
  */
-OSAL_IRQ_HANDLER(COMP7_IRQHandler) {
+OSAL_IRQ_HANDLER(STM32_COMP7_HANDLER) {
   uint32_t pr2;
 
   OSAL_IRQ_PROLOGUE();
 
   pr2 = EXTI->PR2;
-  pr2 = EXTI->IMR & (1U << 1);
+  pr2 &= EXTI->IMR2 & (1U << 1);
   EXTI->PR2 = pr2;
 
   if (pr2 & (1U << 1) && COMPD7.config->cb != NULL)

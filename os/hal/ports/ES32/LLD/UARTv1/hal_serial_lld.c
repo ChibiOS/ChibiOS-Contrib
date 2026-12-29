@@ -61,129 +61,89 @@ static const SerialConfig default_config = {SERIAL_DEFAULT_BITRATE};
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
-static void serialInterrupt(SerialDriver *pSd)
-{
-    uint32_t isr_ifm = (pSd->usart)->IFM;
+/**
+ * @brief   Common IRQ handler.
+ */
+static void sd_lld_serve_interrupt(SerialDriver *sdp) {
+  UART_TypeDef *u = sdp->usart;
+  uint32_t flags = u->IFM;
 
-    (pSd->usart)->ICR = isr_ifm;
+  u->ICR = flags;
 
-    while(((pSd->usart)->STAT) & (UART_STAT_RFNEMPTY_MSK))
-    {
-        sdIncomingDataI(sdp, (pSd->usart)->RXDATA);
+  osalSysLockFromISR();
+  while ((u->STAT & UART_STAT_RFNEMPTY) != 0U) {
+    sdIncomingDataI(sdp, (uint8_t)u->RXDATA);
+  }
+
+  if ((flags & UART_IFM_TFEMPTY) != 0U) {
+    msg_t b = oqGetI(&sdp->oqueue);
+    if (b < MSG_OK) {
+      chnAddFlagsI(sdp, CHN_OUTPUT_EMPTY);
+      u->IDR = UART_IDR_TFEMPTY;
     }
-    
-    if(isr_ifm & UART_IFM_TXE_MSK)
-    {
-        msg_t b;
-        osalSysLockFromISR();
-        b = oqGetI(&sdp->oqueue);
-        if (b < MSG_OK) {
-          chnAddFlagsI(sdp, CHN_OUTPUT_EMPTY);
-          (pSd->usart)->IDR &= ~(UART_IER_TXE);
-        }
-        else
-          (pSd->usart)->IXDATA = b;
-        osalSysUnlockFromISR();
+    else {
+      u->TXDATA = (uint32_t)b;
     }
+  }
+  osalSysUnlockFromISR();
 }
 
-md_uart_init_typedef uart_initStruct =    /**< UART init structure */
-{
-    MD_UART_BAUDRATE_115200,
-    MD_UART_LCON_LSB_FIRST,
-    MD_UART_LCON_PS_NONE,
-    MD_UART_LCON_STOP_1,
-    MD_UART_LCON_DLS_8,
-};
+/**
+ * @brief   Output queue notification, starts the transmission.
+ */
+static void sd_lld_notify(io_queue_t *qp) {
+  SerialDriver *sdp = (SerialDriver *)qp->q_link;
+  UART_TypeDef *u = sdp->usart;
 
-static void usartInit(SerialDriver *sdp, const SerialConfig *config)
-{
-    uart_initStruct.BaudRate = config->speed;
-    md_uart_init(sdp->usart, &uart_initStruct);
-    (sdp->usart)->IER = UART_IER_RFNEMPTY;
+  /* The interrupt fires on the empty transition, so an idle transmitter needs
+     a first byte.*/
+  if (((u->IVS & UART_IVS_TFEMPTY) == 0U) &&
+      ((u->STAT & UART_STAT_TFEMPTY) != 0U)) {
+    msg_t b = oqGetI(&sdp->oqueue);
+    if (b >= MSG_OK) {
+      u->ICR = UART_ICR_TFEMPTY;
+      u->IER = UART_IER_TFEMPTY;
+      u->TXDATA = (uint32_t)b;
+    }
+  }
 }
-
-
-#if ES32_SERIAL_USE_UART1 || defined(__DOXYGEN__)
-static void notify1(io_queue_t *qp) {
-
-  (void)qp;
-  UART1->IER = UART_IER_TXE;
-}
-#endif
-
-#if ES32_SERIAL_USE_UART2 || defined(__DOXYGEN__)
-static void notify2(io_queue_t *qp) {
-
-  (void)qp;
-  UART2->IER = UART_IER_TXE;
-}
-#endif
-
-#if ES32_SERIAL_USE_UART3 || defined(__DOXYGEN__)
-static void notify3(io_queue_t *qp) {
-
-  (void)qp;
-  UART3->IER = UART_IER_TXE;
-}
-#endif
-
-#if ES32_SERIAL_USE_UART4 || defined(__DOXYGEN__)
-static void notify4(io_queue_t *qp) {
-
-  (void)qp;
-  UART4->IER = UART_IER_TXE;
-}
-#endif
-
 
 /*===========================================================================*/
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
+
 #if ES32_SERIAL_USE_UART1 || defined(__DOXYGEN__)
-//UART1_HANDLER
 OSAL_IRQ_HANDLER(VectorAC) {
-
   OSAL_IRQ_PROLOGUE();
-
-  serialInterrupt(&SD1);
-
+  sd_lld_serve_interrupt(&SD1);
   OSAL_IRQ_EPILOGUE();
 }
 #endif
+
 #if ES32_SERIAL_USE_UART2 || defined(__DOXYGEN__)
-//UART2_HANDLER
 OSAL_IRQ_HANDLER(VectorB0) {
-
   OSAL_IRQ_PROLOGUE();
-
-  serialInterrupt(&SD2);
-
+  sd_lld_serve_interrupt(&SD2);
   OSAL_IRQ_EPILOGUE();
 }
 #endif
+
 #if ES32_SERIAL_USE_UART3 || defined(__DOXYGEN__)
-//UART3_HANDLER
 OSAL_IRQ_HANDLER(VectorB4) {
-
   OSAL_IRQ_PROLOGUE();
-
-  serialInterrupt(&SD3);
-
+  sd_lld_serve_interrupt(&SD3);
   OSAL_IRQ_EPILOGUE();
 }
 #endif
+
 #if ES32_SERIAL_USE_UART4 || defined(__DOXYGEN__)
-//UART4_HANDLER
 OSAL_IRQ_HANDLER(VectorB8) {
-
   OSAL_IRQ_PROLOGUE();
-
-  serialInterrupt(&SD4);
-
+  sd_lld_serve_interrupt(&SD4);
   OSAL_IRQ_EPILOGUE();
 }
 #endif
+
 /*===========================================================================*/
 /* Driver exported functions.                                                */
 /*===========================================================================*/
@@ -193,37 +153,27 @@ OSAL_IRQ_HANDLER(VectorB8) {
  *
  * @notapi
  */
-void sd_lld_init(void)
-{
+void sd_lld_init(void) {
+
 #if ES32_SERIAL_USE_UART1
-    md_rcu_enable_uart1(RCU);
-    sdObjectInit(&SD1, NULL, notify1);
-    SD1.usart = UART1;
-    nvicEnableVector(UART1_IRQn, ES32_SERIAL_UART1_PRIORITY);
+  sdObjectInit(&SD1, NULL, sd_lld_notify);
+  SD1.usart = UART1;
 #endif
 
 #if ES32_SERIAL_USE_UART2
-    md_rcu_enable_uart2(RCU);
-    sdObjectInit(&SD2, NULL, notify2);
-    SD2.usart = UART2;
-    nvicEnableVector(UART2_IRQn, ES32_SERIAL_UART2_PRIORITY);
+  sdObjectInit(&SD2, NULL, sd_lld_notify);
+  SD2.usart = UART2;
 #endif
 
 #if ES32_SERIAL_USE_UART3
-    md_rcu_enable_uart3(RCU);
-    sdObjectInit(&SD3, NULL, notify3);
-    SD3.usart = UART3;
-    nvicEnableVector(UART3_IRQn, ES32_SERIAL_UART3_PRIORITY);
+  sdObjectInit(&SD3, NULL, sd_lld_notify);
+  SD3.usart = UART3;
 #endif
 
 #if ES32_SERIAL_USE_UART4
-    md_rcu_enable_uart4(RCU);
-    sdObjectInit(&SD4, NULL, notify4);
-    SD4.usart = UART4;
-    nvicEnableVector(UART4_IRQn, ES32_SERIAL_UART4_PRIORITY);
+  sdObjectInit(&SD4, NULL, sd_lld_notify);
+  SD4.usart = UART4;
 #endif
-
-
 }
 
 /**
@@ -236,10 +186,49 @@ void sd_lld_init(void)
  *
  * @notapi
  */
-void sd_lld_start(SerialDriver *sdp, const SerialConfig *config)
-{
-    (void)sdp;
-    (void)config;
+void sd_lld_start(SerialDriver *sdp, const SerialConfig *config) {
+  md_uart_init_typedef init = {
+    MD_UART_BAUDRATE_115200,
+    MD_UART_LCON_LSB_FIRST,
+    MD_UART_LCON_PS_NONE,
+    MD_UART_LCON_STOP_1,
+    MD_UART_LCON_DLS_8,
+  };
+
+  if (config == NULL) {
+    config = &default_config;
+  }
+
+  if (sdp->state == SD_STOP) {
+#if ES32_SERIAL_USE_UART1
+    if (sdp == &SD1) {
+      md_rcu_enable_uart1(RCU);
+      nvicEnableVector(UART1_IRQn, ES32_SERIAL_UART1_PRIORITY);
+    }
+#endif
+#if ES32_SERIAL_USE_UART2
+    if (sdp == &SD2) {
+      md_rcu_enable_uart2(RCU);
+      nvicEnableVector(UART2_IRQn, ES32_SERIAL_UART2_PRIORITY);
+    }
+#endif
+#if ES32_SERIAL_USE_UART3
+    if (sdp == &SD3) {
+      md_rcu_enable_uart3(RCU);
+      nvicEnableVector(UART3_AES_IRQn, ES32_SERIAL_UART3_PRIORITY);
+    }
+#endif
+#if ES32_SERIAL_USE_UART4
+    if (sdp == &SD4) {
+      md_rcu_enable_uart4(RCU);
+      nvicEnableVector(UART4_KBCU_IRQn, ES32_SERIAL_UART4_PRIORITY);
+    }
+#endif
+  }
+
+  init.BaudRate = config->speed;
+  md_uart_init(sdp->usart, &init);
+  sdp->usart->IER = UART_IER_RFNEMPTY;
 }
 
 /**
@@ -251,9 +240,35 @@ void sd_lld_start(SerialDriver *sdp, const SerialConfig *config)
  *
  * @notapi
  */
-void sd_lld_stop(SerialDriver *sdp)
-{
-    (void)sdp;
+void sd_lld_stop(SerialDriver *sdp) {
+
+  if (sdp->state == SD_READY) {
+    sdp->usart->IDR = UART_IDR_RFNEMPTY | UART_IDR_TFEMPTY;
+#if ES32_SERIAL_USE_UART1
+    if (sdp == &SD1) {
+      nvicDisableVector(UART1_IRQn);
+      md_rcu_disable_uart1(RCU);
+    }
+#endif
+#if ES32_SERIAL_USE_UART2
+    if (sdp == &SD2) {
+      nvicDisableVector(UART2_IRQn);
+      md_rcu_disable_uart2(RCU);
+    }
+#endif
+#if ES32_SERIAL_USE_UART3
+    if (sdp == &SD3) {
+      nvicDisableVector(UART3_AES_IRQn);
+      md_rcu_disable_uart3(RCU);
+    }
+#endif
+#if ES32_SERIAL_USE_UART4
+    if (sdp == &SD4) {
+      nvicDisableVector(UART4_KBCU_IRQn);
+      md_rcu_disable_uart4(RCU);
+    }
+#endif
+  }
 }
 
 #endif /* HAL_USE_SERIAL == TRUE */

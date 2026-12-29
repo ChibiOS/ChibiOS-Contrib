@@ -154,8 +154,6 @@ static void set_error(SerialDriver *sdp, uint16_t sr) {
     sts |= SD_PARITY_ERROR;
   if (sr & UART_LSR_FE)
     sts |= SD_FRAMING_ERROR;
-  if (sr & UART_LSR_DR)
-    sts |= SD_NOISE_ERROR;
   chnAddFlagsI(sdp, sts);
 }
 
@@ -165,7 +163,7 @@ static void set_error(SerialDriver *sdp, uint16_t sr) {
  * @param[in] sdp       communication channel associated to the UART
  */
 static void serve_interrupt(SerialDriver *sdp) {
-#define UART_SR_STATUS (UART_LSR_PE | UART_LSR_FE | UART_LSR_OE | UART_LSR_DR)
+#define UART_SR_STATUS (UART_LSR_PE | UART_LSR_FE | UART_LSR_OE)
   UART_TypeDef *u = sdp->uart;
   uint8_t sr;
 

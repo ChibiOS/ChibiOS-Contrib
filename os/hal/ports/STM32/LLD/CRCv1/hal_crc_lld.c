@@ -123,8 +123,7 @@ static void crc_lld_serve_interrupt(CRCDriver *crcp, uint32_t flags) {
 
   if (crcp->rem_data_size) {
     /* Start DMA follow up transfer for next data chunk */
-    crc_lld_start_calc(crcp, crcp->rem_data_size,
-      (const void *)crcp->dmastp->channel->CPAR+0xffff);
+    crc_lld_start_calc(crcp, crcp->rem_data_size, crcp->next_buf);
   } else {
     /* Portable CRC ISR code defined in the high level driver, note, it is a macro.*/
     _crc_isr_code(crcp, crcp->crc->DR ^ crcp->config->final_val);
@@ -211,7 +210,7 @@ void crc_lld_start(CRCDriver *crcp) {
                   STM32_DMA_CR_TEIE       | STM32_DMA_CR_TCIE |
                   STM32_DMA_CR_PL(STM32_CRC_CRC1_DMA_PRIORITY);
 #endif
-  {
+  if (crcp->state == CRC_STOP) {
     crcp->dmastp = dmaStreamAlloc(STM32_CRC_CRC1_DMA_STREAM,
                                                  STM32_CRC_CRC1_DMA_IRQ_PRIORITY,
                                                  (stm32_dmaisr_t)crc_lld_serve_interrupt,
@@ -320,10 +319,10 @@ uint32_t crc_lld_calc(CRCDriver *crcp, size_t n, const void *buf) {
 
 #if CRC_USE_DMA == TRUE
 void crc_lld_start_calc(CRCDriver *crcp, size_t n, const void *buf) {
-  /* The STM32 DMA can only handle max 65535 bytes per transfer
-   * because it's data count register has only 16 bit. */
-  size_t sz = (n > 0xffff) ? 0xffff : n;
-  crcp->rem_data_size = n-sz;
+  /* At most 65535 bytes per DMA transfer, rounded down to whole words.*/
+  size_t sz = (n > 0xfffc) ? 0xfffc : n;
+  crcp->rem_data_size = n - sz;
+  crcp->next_buf = (const uint8_t *)buf + sz;
 
   dmaStreamSetPeripheral(crcp->dmastp, buf);
   dmaStreamSetMemory0(crcp->dmastp, &crcp->crc->DR);

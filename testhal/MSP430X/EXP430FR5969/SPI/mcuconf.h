@@ -59,4 +59,9 @@
 #define MSP430X_SPI_USE_SPIB0 TRUE
 #define MSP430X_SPI_EXCLUSIVE_DMA TRUE
 
+/*
+ * DMA driver system settings.
+ */
+#define HAL_USE_DMA TRUE
+
 #endif /* _MCUCONF_H_ */

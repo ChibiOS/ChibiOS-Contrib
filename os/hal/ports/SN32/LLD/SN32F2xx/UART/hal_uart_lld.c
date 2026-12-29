@@ -120,6 +120,7 @@ static void uart_start(UARTDriver *uartp) {
   uint32_t divider, apbclock;
   uint8_t dlm, dll, divaddval, mulval, oversampling;
   sn32_uart_t *u = uartp->uart;
+  const UARTConfig *config = uartp->config;
 
   uart_stop(uartp);
 

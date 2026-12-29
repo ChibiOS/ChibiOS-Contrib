@@ -273,8 +273,8 @@ static void i2c_lld_transmit_data(I2CDriver *i2cp) {
   while (i2cp->txbytes > 0U && dp->STATUS & I2C_IC_STATUS_TFNF) {
     data = (uint32_t)*i2cp->txptr;
 
-    /* Send STOP after last byte */
-    if (i2cp->txbytes == 1U) {
+    /* STOP after the last byte, unless a read follows.*/
+    if (i2cp->txbytes == 1U && i2cp->rxbytes == 0U) {
       data |= I2C_IC_DATA_CMD_STOP;
     }
     dp->DATACMD = data;
@@ -283,8 +283,9 @@ static void i2c_lld_transmit_data(I2CDriver *i2cp) {
     i2cp->txbytes--;
   }
 
-  /* Nothing more to send, disable TX FIFO empty interrupt. */
-  if (i2cp->txbytes == 0U) {
+  /* Nothing more to send, disable TX FIFO empty interrupt. It is still needed
+   * to start the read phase, if any. */
+  if (i2cp->txbytes == 0U && i2cp->rxbytes == 0U) {
     dp->CLR.INTRMASK = I2C_IC_INTR_MASK_M_TX_EMPTY;
   }
 }
@@ -305,8 +306,13 @@ static void i2c_lld_serve_interrupt(I2CDriver *i2cp) {
 
   /* If the TX FIFO is empty we can request or send more data. */
   if (intr & I2C_IC_INTR_STAT_R_TX_EMPTY) {
-    if (i2cp->state == I2C_ACTIVE_TX) {
+    if (i2cp->state == I2C_ACTIVE_TX && i2cp->txbytes > 0U) {
       i2c_lld_transmit_data(i2cp);
+    } else if (i2cp->state == I2C_ACTIVE_TX) {
+      /* All sent, continue with the read phase after a repeated START. */
+      i2cp->state = I2C_ACTIVE_RX;
+      i2cp->send_restart = true;
+      i2c_lld_request_data(i2cp);
     } else {
       i2c_lld_request_data(i2cp);
     }
@@ -333,16 +339,6 @@ static void i2c_lld_serve_interrupt(I2CDriver *i2cp) {
   if (intr & I2C_IC_INTR_STAT_R_STOP_DET) {
     /* Clear irq flag. */
     (void)dp->CLRSTOPDET;
-    if (i2cp->state == I2C_ACTIVE_TX && i2cp->rxbytes > 0U) {
-      /* State change to RX. */
-      i2cp->state = I2C_ACTIVE_RX;
-      /* Restart communication. */
-      i2cp->send_restart = true;
-
-      /* Enable TX FIFO empty IRQ to request more data to be received. */
-      dp->SET.INTRMASK = I2C_IC_INTR_STAT_R_TX_EMPTY;
-      return;
-    }
   }
 
   /* Transmission complete, disable and clear all interrupts. */

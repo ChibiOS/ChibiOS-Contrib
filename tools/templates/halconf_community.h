@@ -39,6 +39,20 @@
 #endif
 
 /**
+ * @brief   Enables the SDRAM subsystem.
+ */
+#if !defined(HAL_USE_SDRAM) || defined(__DOXYGEN__)
+#define HAL_USE_SDRAM               FALSE
+#endif
+
+/**
+ * @brief   Enables the SRAM subsystem.
+ */
+#if !defined(HAL_USE_SRAM) || defined(__DOXYGEN__)
+#define HAL_USE_SRAM                FALSE
+#endif
+
+/**
  * @brief   Enables the 1-wire subsystem.
  */
 #if !defined(HAL_USE_ONEWIRE) || defined(__DOXYGEN__)
@@ -106,6 +120,13 @@
  */
 #if !defined(HAL_USE_USBH) || defined(__DOXYGEN__)
 #define HAL_USE_USBH                FALSE
+#endif
+
+/**
+ * @brief   Enables the USB_HID subsystem.
+ */
+#if !defined(HAL_USE_USB_HID) || defined(__DOXYGEN__)
+#define HAL_USE_USB_HID             FALSE
 #endif
 
 /**

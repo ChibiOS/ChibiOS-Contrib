@@ -77,10 +77,6 @@
 
 /**
  * @brief   Enables the EFlash subsystem.
- * @note    ENABLED for this test: it is the backing store used by the QMK
- *          wear-leveling EEPROM on the SK32F077.  The test proves that a
- *          value written at the tail of the internal flash is still readable
- *          after a reset (cross-reset persistence).
  */
 #if !defined(HAL_USE_EFL) || defined(__DOXYGEN__)
 #define HAL_USE_EFL                         TRUE
@@ -276,6 +272,10 @@
 
 /**
  * @brief   Enables the SW fall-back of the cryptographic driver.
+ * @details When enabled, this option, activates a fall-back software
+ *          implementation for algorithms not supported by the underlying
+ *          hardware.
+ * @note    Fall-back implementations may not be present for all algorithms.
  */
 #if !defined(HAL_CRY_USE_FALLBACK) || defined(__DOXYGEN__)
 #define HAL_CRY_USE_FALLBACK                FALSE
@@ -294,6 +294,7 @@
 
 /**
  * @brief   Enables synchronous APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(DAC_USE_WAIT) || defined(__DOXYGEN__)
 #define DAC_USE_WAIT                        TRUE
@@ -301,6 +302,7 @@
 
 /**
  * @brief   Enables the @p dacAcquireBus() and @p dacReleaseBus() APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(DAC_USE_MUTUAL_EXCLUSION) || defined(__DOXYGEN__)
 #define DAC_USE_MUTUAL_EXCLUSION            TRUE
@@ -312,6 +314,7 @@
 
 /**
  * @brief   Slave mode API enable switch.
+ * @note    The low level driver must support this capability.
  */
 #if !defined(I2C_ENABLE_SLAVE_MODE)
 #define I2C_ENABLE_SLAVE_MODE               FALSE
@@ -348,6 +351,7 @@
 
 /**
  * @brief   Timeout before assuming a failure while waiting for card idle.
+ * @note    Time is in milliseconds.
  */
 #if !defined(MMC_IDLE_TIMEOUT_MS) || defined(__DOXYGEN__)
 #define MMC_IDLE_TIMEOUT_MS                 1000
@@ -366,6 +370,7 @@
 
 /**
  * @brief   Number of initialization attempts before rejecting the card.
+ * @note    Attempts are performed at 10mS intervals.
  */
 #if !defined(SDC_INIT_RETRY) || defined(__DOXYGEN__)
 #define SDC_INIT_RETRY                      100
@@ -373,6 +378,8 @@
 
 /**
  * @brief   Include support for MMC cards.
+ * @note    MMC support is not yet implemented so this option must be kept
+ *          at @p FALSE.
  */
 #if !defined(SDC_MMC_SUPPORT) || defined(__DOXYGEN__)
 #define SDC_MMC_SUPPORT                     FALSE
@@ -380,6 +387,9 @@
 
 /**
  * @brief   Delays insertions.
+ * @details If enabled this options inserts delays into the MMC waiting
+ *          routines releasing some extra CPU time for the threads with
+ *          lower priority, this may slow down the driver a bit however.
  */
 #if !defined(SDC_NICE_WAITING) || defined(__DOXYGEN__)
 #define SDC_NICE_WAITING                    TRUE
@@ -405,6 +415,8 @@
 
 /**
  * @brief   Default bit rate.
+ * @details Configuration parameter, this is the baud rate selected for the
+ *          default configuration.
  */
 #if !defined(SERIAL_DEFAULT_BITRATE) || defined(__DOXYGEN__)
 #define SERIAL_DEFAULT_BITRATE              38400
@@ -412,6 +424,10 @@
 
 /**
  * @brief   Serial buffers size.
+ * @details Configuration parameter, you can change the depth of the queue
+ *          buffers depending on the requirements of your application.
+ * @note    The default is 16 bytes for both the transmission and receive
+ *          buffers.
  */
 #if !defined(SERIAL_BUFFERS_SIZE) || defined(__DOXYGEN__)
 #define SERIAL_BUFFERS_SIZE                 16
@@ -423,6 +439,8 @@
 
 /**
  * @brief   Default bit rate.
+ * @details Configuration parameter, this is the baud rate selected for the
+ *          default configuration.
  */
 #if !defined(SIO_DEFAULT_BITRATE) || defined(__DOXYGEN__)
 #define SIO_DEFAULT_BITRATE                 38400
@@ -441,6 +459,10 @@
 
 /**
  * @brief   Serial over USB buffers size.
+ * @details Configuration parameter, the buffer size must be a multiple of
+ *          the USB data endpoint maximum packet size.
+ * @note    The default is 256 bytes for both the transmission and receive
+ *          buffers.
  */
 #if !defined(SERIAL_USB_BUFFERS_SIZE) || defined(__DOXYGEN__)
 #define SERIAL_USB_BUFFERS_SIZE             256
@@ -448,6 +470,7 @@
 
 /**
  * @brief   Serial over USB number of buffers.
+ * @note    The default is 2 buffers.
  */
 #if !defined(SERIAL_USB_BUFFERS_NUMBER) || defined(__DOXYGEN__)
 #define SERIAL_USB_BUFFERS_NUMBER           2
@@ -459,6 +482,7 @@
 
 /**
  * @brief   Enables synchronous APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(SPI_USE_WAIT) || defined(__DOXYGEN__)
 #define SPI_USE_WAIT                        TRUE
@@ -473,6 +497,7 @@
 
 /**
  * @brief   Enables the @p spiAcquireBus() and @p spiReleaseBus() APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(SPI_USE_MUTUAL_EXCLUSION) || defined(__DOXYGEN__)
 #define SPI_USE_MUTUAL_EXCLUSION            TRUE
@@ -480,6 +505,7 @@
 
 /**
  * @brief   Handling method for SPI CS line.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(SPI_SELECT_MODE) || defined(__DOXYGEN__)
 #define SPI_SELECT_MODE                     SPI_SELECT_MODE_PAD
@@ -491,6 +517,7 @@
 
 /**
  * @brief   Enables synchronous APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(UART_USE_WAIT) || defined(__DOXYGEN__)
 #define UART_USE_WAIT                       FALSE
@@ -498,6 +525,7 @@
 
 /**
  * @brief   Enables the @p uartAcquireBus() and @p uartReleaseBus() APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(UART_USE_MUTUAL_EXCLUSION) || defined(__DOXYGEN__)
 #define UART_USE_MUTUAL_EXCLUSION           FALSE
@@ -509,17 +537,19 @@
 
 /**
  * @brief   Enables synchronous APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(USB_USE_WAIT) || defined(__DOXYGEN__)
 #define USB_USE_WAIT                        FALSE
 #endif
 
 /*===========================================================================*/
-/* WSPI driver related settings.                                              */
+/* WSPI driver related settings.                                             */
 /*===========================================================================*/
 
 /**
  * @brief   Enables synchronous APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(WSPI_USE_WAIT) || defined(__DOXYGEN__)
 #define WSPI_USE_WAIT                       TRUE
@@ -527,6 +557,7 @@
 
 /**
  * @brief   Enables the @p wspiAcquireBus() and @p wspiReleaseBus() APIs.
+ * @note    Disabling this option saves both code and data space.
  */
 #if !defined(WSPI_USE_MUTUAL_EXCLUSION) || defined(__DOXYGEN__)
 #define WSPI_USE_MUTUAL_EXCLUSION           TRUE

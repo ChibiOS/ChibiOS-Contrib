@@ -193,7 +193,7 @@ _crt0_entry:
     /* Main Stack initialization. Note, it assumes that the
         stack size is a multiple of 4 so the linker file must
         ensure this.*/
-    la      a1, __process_stack_end__
+    la      a1, __process_stack_base__
     la      a2, __process_stack_end__
 psloop:
     bge     a1, a2, endpsloop

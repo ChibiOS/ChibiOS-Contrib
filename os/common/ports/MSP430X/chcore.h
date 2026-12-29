@@ -236,10 +236,10 @@ struct port_context {
  */
 #define PORT_IRQ_EPILOGUE() {                                               \
   __msp430x_in_isr = false;                                                 \
-  _dbg_check_lock();                                                        \
+  __dbg_check_lock();                                                       \
   if (chSchIsPreemptionRequired())                                          \
-    chSchDoReschedule();                                                    \
-  _dbg_check_unlock();                                                      \
+    chSchDoPreemption();                                                    \
+  __dbg_check_unlock();                                                     \
 }
 
 /**
@@ -268,6 +268,23 @@ struct port_context {
  * @param[in] otp       the thread to be switched out
  */
 #define port_switch(ntp, otp) _port_switch(ntp, otp)
+
+/**
+ * @brief   Returns a word representing a critical section status.
+ *
+ * @return              The critical section status.
+ */
+#define port_get_lock_status() port_get_irq_status()
+
+/**
+ * @brief   Determines if in a critical section.
+ *
+ * @param[in] sts       status word returned by @p port_get_lock_status()
+ * @return              The current status.
+ * @retval false        if running outside a critical section.
+ * @retval true         if running within a critical section.
+ */
+#define port_is_locked(sts) !port_irq_enabled(sts)
 
 /*===========================================================================*/
 /* External declarations.                                                    */
@@ -300,7 +317,9 @@ extern "C" {
 /**
  * @brief   Port-related initialization code.
  */
-static inline void port_init(void) {
+static inline void port_init(os_instance_t *oip) {
+
+  (void)oip;
   __msp430x_in_isr = false;
 }
 

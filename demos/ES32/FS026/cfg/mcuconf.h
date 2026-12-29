@@ -167,10 +167,10 @@ MD_RCU_PPRE_HCLK_DIV_16      = HCLK divided by 16
 #define ES32_SERIAL_USE_UART2              TRUE
 #define ES32_SERIAL_USE_UART3              TRUE
 #define ES32_SERIAL_USE_UART4              TRUE
-#define ES32_SERIAL_USART1_PRIORITY        7
-#define ES32_SERIAL_USART1_PRIORITY        7
-#define ES32_SERIAL_USART1_PRIORITY        7
-#define ES32_SERIAL_USART1_PRIORITY        7
+#define ES32_SERIAL_UART1_PRIORITY         3
+#define ES32_SERIAL_UART2_PRIORITY         3
+#define ES32_SERIAL_UART3_PRIORITY         3
+#define ES32_SERIAL_UART4_PRIORITY         3
 
 /*
  * SPI driver system settings.

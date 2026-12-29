@@ -191,25 +191,48 @@ void _pal_lld_setgroupmode(ioportid_t port,
                            ioportmask_t mask,
                            iomode_t mode) {
 
-  uint32_t nucMode = 0;
+  uint32_t nucMode;
 
-  if (mode == PAL_MODE_INPUT)
-      nucMode = GPIO_MODE_INPUT;
-  else if (mode == PAL_MODE_OUTPUT_OPENDRAIN)
-      nucMode = GPIO_MODE_OPEN_DRAIN;
-  else if (mode == PAL_MODE_OUTPUT_PUSHPULL)
-      nucMode = GPIO_MODE_OUTPUT;
-  else /* mode == PAL_MODE_INPUT_PULLUP */
-      nucMode = GPIO_MODE_QUASI;
+  switch (mode) {
+  case PAL_MODE_INPUT:
+  case PAL_MODE_INPUT_ANALOG:
+    nucMode = GPIO_MODE_INPUT;
+    break;
+  case PAL_MODE_OUTPUT_PUSHPULL:
+    nucMode = GPIO_MODE_OUTPUT;
+    break;
+  case PAL_MODE_OUTPUT_OPENDRAIN:
+    nucMode = GPIO_MODE_OPEN_DRAIN;
+    break;
+  case PAL_MODE_RESET:
+  case PAL_MODE_UNCONNECTED:
+  case PAL_MODE_INPUT_PULLUP:
+    /* Quasi-bidirectional mode drives the pin low while DOUT is 0. */
+#if !defined(NUC126_MCUCONF) || !NUC126_PAL_USE_PIN_DATA
+    port->DOUT |= (uint32_t)(uint16_t)mask;
+#endif
+    nucMode = GPIO_MODE_QUASI;
+    break;
+  default:
+    /* PAL_MODE_INPUT_PULLDOWN (the chip has no pull-down) and unknown modes. */
+    return;
+  }
 
   for (uint32_t i = 0; i < PAL_IOPORTS_WIDTH; i++) {
     if (mask & (1 << i)) {
+#if defined(NUC126_MCUCONF) && NUC126_PAL_USE_PIN_DATA
+      /* Restore digital GPIO after a peripheral has owned the pin. */
+      unsigned bank = ((uintptr_t)port - PA_BASE) / 0x40U;
+      volatile uint32_t *mux = (volatile uint32_t *)(
+          (uintptr_t)&SYS->GPA_MFPL + 8U * bank + 4U * (i / 8U));
+      *mux &= ~(15U << (4U * (i % 8U)));
+      port->DINOFF &= ~(1U << (16U + i));
+      if (nucMode == GPIO_MODE_QUASI) {
+        pal_lld_setpad(port, i);
+      }
+#endif
       port->MODE = (port->MODE & ~(0x03ul << (i << 1))) | (nucMode << (i << 1));
     }
-  }
-
-  if (nucMode == GPIO_MODE_QUASI) {
-    port->DOUT |= (uint32_t)(uint16_t)mask;
   }
 }
 

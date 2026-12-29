@@ -175,6 +175,10 @@ struct PWMDriver {
    * @brief Pointer to the PWM registers block.
    */
   NRF_PWM_Type           *pwm;
+  /**
+   * @brief Duty cycles sequence, read by EasyDMA.
+   */
+  uint16_t               seq[PWM_CHANNELS];
 };
 
 /*===========================================================================*/

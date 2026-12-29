@@ -124,9 +124,11 @@ static THD_FUNCTION(PollFakeThread, arg) {
  * I2C1 config.
  */
 static const I2CConfig i2cfg = {
-    400000,
-    I2C_SCL,
-    I2C_SDA,
+    .clock      = 400000,
+    .scl_pad    = I2C_SCL,
+    .sda_pad    = I2C_SDA,
+    .scl_pullup = false,
+    .sda_pullup = false
 };
 
 /*

@@ -167,6 +167,12 @@
 #define KINETIS_HAS_FTM3            TRUE
 
 /* GPT attributes.*/
+/* The K64 header uses different names.*/
+#define PITChannel0_IRQn            PIT0_IRQn
+#define PITChannel1_IRQn            PIT1_IRQn
+#define PITChannel2_IRQn            PIT2_IRQn
+#define PITChannel3_IRQn            PIT3_IRQn
+
 #define KINETIS_HAS_PIT0            TRUE
 #define KINETIS_PIT0_IRQ_VECTOR     Vector100
 #define KINETIS_HAS_PIT1            TRUE

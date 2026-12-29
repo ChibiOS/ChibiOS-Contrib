@@ -30,6 +30,7 @@
  * Hardware Abstraction Layer for Extended Input Capture Unit
  */
 #include "hal.h"
+#include "stm32_tim_vectors.h"
 
 #if (HAL_USE_EICU == TRUE) || defined(__DOXYGEN__)
 
@@ -1009,6 +1010,7 @@ void eicu_lld_start(EICUDriver *eicup) {
 
   /* Reset registers */
   eicup->tim->SMCR  = 0;
+  eicup->tim->CCER  = 0;
   eicup->tim->CCMR1 = 0;
   if (eicup->channels > 2)
     eicup->tim->CCMR2 = 0;
@@ -1103,7 +1105,6 @@ void eicu_lld_stop(EICUDriver *eicup) {
       rccDisableTIM12();
     }
 #endif
-  }
 #if STM32_EICU_USE_TIM10
     if (&EICUD10 == eicup) {
       nvicDisableVector(STM32_TIM10_NUMBER);
@@ -1128,6 +1129,7 @@ void eicu_lld_stop(EICUDriver *eicup) {
       rccDisableTIM14();
     }
 #endif
+  }
 }
 
 /**

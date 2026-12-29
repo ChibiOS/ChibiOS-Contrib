@@ -52,14 +52,6 @@
       | (GPIO_PIN_CNF_INPUT_Connect  << GPIO_PIN_CNF_INPUT_Pos) \
       | (GPIO_PIN_CNF_DIR_Output     << GPIO_PIN_CNF_DIR_Pos))
 
-#if NRF5_I2C_USE_I2C0
-#define I2C_IRQ_NUM     SPI0_TWI0_IRQn
-#define I2C_IRQ_PRI     NRF5_I2C_I2C0_IRQ_PRIORITY
-#elif NRF5_I2C_USE_I2C1
-#define I2C_IRQ_NUM     SPI1_TWI1_IRQn
-#define I2C_IRQ_PRI     NRF5_I2C_I2C1_IRQ_PRIORITY
-#endif
-
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -317,7 +309,15 @@ void i2c_lld_start(I2CDriver *i2cp) {
       break;
   };
 
-  nvicEnableVector(I2C_IRQ_NUM, I2C_IRQ_PRI);
+#if NRF5_I2C_USE_I2C0
+  if (&I2CD1 == i2cp)
+    nvicEnableVector(SPI0_TWI0_IRQn, NRF5_I2C_I2C0_IRQ_PRIORITY);
+#endif
+
+#if NRF5_I2C_USE_I2C1
+  if (&I2CD2 == i2cp)
+    nvicEnableVector(SPI1_TWI1_IRQn, NRF5_I2C_I2C1_IRQ_PRIORITY);
+#endif
 
   i2c->INTENSET = TWI_INTENSET_TXDSENT_Msk | TWI_INTENSET_STOPPED_Msk |
     TWI_INTENSET_ERROR_Msk | TWI_INTENSET_RXDREADY_Msk;
@@ -344,7 +344,15 @@ void i2c_lld_stop(I2CDriver *i2cp) {
     i2c->INTENCLR = TWI_INTENSET_TXDSENT_Msk | TWI_INTENSET_STOPPED_Msk |
       TWI_INTENSET_ERROR_Msk | TWI_INTENSET_RXDREADY_Msk;
 
-    nvicDisableVector(I2C_IRQ_NUM);
+#if NRF5_I2C_USE_I2C0
+    if (&I2CD1 == i2cp)
+      nvicDisableVector(SPI0_TWI0_IRQn);
+#endif
+
+#if NRF5_I2C_USE_I2C1
+    if (&I2CD2 == i2cp)
+      nvicDisableVector(SPI1_TWI1_IRQn);
+#endif
 
     IOPORT1->PIN_CNF[cfg->scl_pad] = I2C_PIN_CNF_CLR(cfg->scl_pullup);
     IOPORT1->PIN_CNF[cfg->sda_pad] = I2C_PIN_CNF_CLR(cfg->sda_pullup);

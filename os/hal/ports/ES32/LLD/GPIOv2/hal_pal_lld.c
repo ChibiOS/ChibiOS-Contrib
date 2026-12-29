@@ -108,95 +108,9 @@ void _pal_lld_setgroupmode(ioportid_t port,
     md_gpio_init(port, mask, &gpio_config);
 }
 
-#if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
-/**
- * @brief   Pad event enable.
- * @note    Programming an unknown or unsupported mode is silently ignored.
- *
- * @param[in] port      port identifier
- * @param[in] pad       pad number within the port
- * @param[in] mode      pad event mode
- *
- * @notapi
- */
-void _pal_lld_enablepadevent(ioportid_t port,
-                             iopadid_t pad,
-                             ioeventmode_t mode) {
-
-  uint32_t padmask, cridx, croff, crmask, portidx;
-
-  /* Mask of the pad.*/
-  padmask = 1U << (uint32_t)pad;
-
-  if (pad & 3U)
-    NVIC_EnableIRQ((IRQn_Type) EXTI_0to1_IRQn);    /* EXTI_0to1_IRQn interrupt */
-  else if (pad & 0xCU)	
-    NVIC_EnableIRQ((IRQn_Type) EXTI_2to3_IRQn);    /* EXTI_2to3_IRQn interrupt */
-  else if (pad & 0xFFF0U)
-    NVIC_EnableIRQ((IRQn_Type) EXTI_4to15_IRQn);   /* EXTI_4to15_IRQn interrupt */
-
-  /* Clear pending interrupt flag before enable interrupt event */
-  EXTI->ICR = EXTI_IFM;
-
-  /* Programming edge registers.*/
-  if (mode & PAL_EVENT_MODE_RISING_EDGE)
-    EXTI->RTS |= padmask;
-  else
-    EXTI->RTS &= ~padmask;
-  if (mode & PAL_EVENT_MODE_FALLING_EDGE)
-    EXTI->FTS |= padmask;
-  else
-    EXTI->FTS &= ~padmask;
-
-  portidx = (((uint32_t)port - (uint32_t)GPIOA) >> 10U) & 0x3U;
-  if (padmask < 8) 
-    EXTI_ICFG1 = (uint32_t)portidx << (pad * 4U);
-  else
-    EXTI_ICFG2 = (uint32_t)portidx << (pad * 4U);
-  
-  EXTI_IER = padmask;
-}
-
-/**
- * @brief   Pad event disable.
- * @details This function disables previously programmed event callbacks.
- *
- * @param[in] port      port identifier
- * @param[in] pad       pad number within the port
- *
- * @notapi
- */
-void _pal_lld_disablepadevent(ioportid_t port, iopadid_t pad) {
-  uint32_t padmask, rtsr1, ftsr1;
-
-  rts = EXTI->RTS;
-  fts = EXTI->FTS;
-
-  /* Mask of the pad.*/
-  padmask = 1U << (uint32_t)pad;
-
-  /* Clear pending interrupt flag before enable interrupt event */
-  EXTI->ICR = EXTI_IFM;
-  EXTI->IDR = padmask;
-
-  if (((pad & 3U) | (EXTI_IER & 3U)) == 0)
-    NVIC_DisableIRQ((IRQn_Type) EXTI_0to1_IRQn);    /* EXTI_0to1_IRQn interrupt */
-  else if (((pad & 0xCU) | (EXTI_IER & 0xCU)) == 0)
-    NVIC_DisableIRQ((IRQn_Type) EXTI_2to3_IRQn);    /* EXTI_2to3_IRQn interrupt */
-  else if ((pad & 0xFFF0U) | (EXTI_IER & 0xFFF0U) == 0)
-    NVIC_DisableIRQ((IRQn_Type) EXTI_4to15_IRQn);   /* EXTI_4to15_IRQn interrupt */
-
-  /* Disabling channel.*/
-  EXTI->RTS  = rts & ~padmask;
-  EXTI->FTS  = fts & ~padmask;
-
 #if PAL_USE_CALLBACKS || PAL_USE_WAIT
-  /* Callback cleared and/or thread reset.*/
-  _pal_clear_event(pad);
+#error "pad events not supported on this device"
 #endif
-  }
-}
-#endif /* PAL_USE_CALLBACKS || PAL_USE_WAIT */
 #endif /* HAL_USE_PAL == TRUE */
 
 /** @} */

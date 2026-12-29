@@ -629,7 +629,7 @@ void usb_lld_init_endpoint(USBDriver *usbp, usbep_t ep) {
         epcp->out_state->next_pid = 0U;
 
         if (epcp->ep_mode == USB_EP_MODE_TYPE_ISOC) {
-            buf_size = usb_isochronous_buffer_size(epcp->in_maxsize);
+            buf_size = usb_isochronous_buffer_size(epcp->out_maxsize);
             buf_ctrl |= usb_isochronous_buffer_mode(buf_size) << USB_BUFFER_DOUBLE_BUFFER_OFFSET_Pos;
         } else {
             buf_size = 64;
@@ -655,6 +655,9 @@ void usb_lld_disable_endpoints(USBDriver *usbp) {
     EP_CTRL(ep).IN &= ~USB_EP_EN;
     EP_CTRL(ep).OUT &= ~USB_EP_EN;
   }
+
+  /* Release the endpoint buffers.*/
+  usbp->noffset = 0U;
 }
 
 /**
@@ -670,6 +673,8 @@ void usb_lld_disable_endpoints(USBDriver *usbp) {
  * @notapi
  */
 usbepstatus_t usb_lld_get_status_out(USBDriver *usbp, usbep_t ep) {
+  (void)usbp;
+
   if (BUF_CTRL(ep).OUT & USB_BUFFER_STALL) {
     return EP_STATUS_STALLED;
   }
@@ -692,6 +697,8 @@ usbepstatus_t usb_lld_get_status_out(USBDriver *usbp, usbep_t ep) {
  * @notapi
  */
 usbepstatus_t usb_lld_get_status_in(USBDriver *usbp, usbep_t ep) {
+  (void)usbp;
+
   if (BUF_CTRL(ep).IN & USB_BUFFER_STALL) {
     return EP_STATUS_STALLED;
   }
@@ -770,6 +777,8 @@ void usb_lld_start_in(USBDriver *usbp, usbep_t ep) {
  * @notapi
  */
 void usb_lld_stall_out(USBDriver *usbp, usbep_t ep) {
+  (void)usbp;
+
     if (ep == 0) {
         USB->SET.EPSTALLARM = USB_EP_STALL_ARM_EP0_OUT;
     }
@@ -785,6 +794,8 @@ void usb_lld_stall_out(USBDriver *usbp, usbep_t ep) {
  * @notapi
  */
 void usb_lld_stall_in(USBDriver *usbp, usbep_t ep) {
+  (void)usbp;
+
     if (ep == 0) {
         USB->SET.EPSTALLARM = USB_EP_STALL_ARM_EP0_IN;
     }

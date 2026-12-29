@@ -253,7 +253,7 @@ typedef msp430x_gpio_registers_t * ioportid_t;
  * @brief   GPIO port F identifier.
  */
 #if defined(PF_BASE) || defined(__DOXYGEN__)
-#define IOPORT6   ((volatile msp430x_gpio_registers_t *)PF_BASE
+#define IOPORT6   ((volatile msp430x_gpio_registers_t *)PF_BASE)
 #endif
 
 /**

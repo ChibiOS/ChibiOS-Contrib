@@ -27,7 +27,7 @@ thread_t *chRegFirstThreadI(void) {
 
   chDbgCheckClassI();
 
-  tp = ch.rlist.newer;
+  tp = threadref((uint8_t *)REG_HEADER(currcore)->next - __CH_OFFSETOF(thread_t, rqueue));
 #if CH_CFG_USE_DYNAMIC == TRUE
   tp->refs++;
 #endif
@@ -40,9 +40,9 @@ thread_t *chRegNextThreadI(thread_t *tp) {
 
   chDbgCheckClassI();
 
-  ntp = tp->newer;
+  ntp = threadref((uint8_t *)tp->rqueue.next - __CH_OFFSETOF(thread_t, rqueue));
   /*lint -save -e9087 -e740 [11.3, 1.3] Cast required by list handling.*/
-  if (ntp == (thread_t *)&ch.rlist) {
+  if (tp->rqueue.next == REG_HEADER(currcore)) {
   /*lint -restore*/
     ntp = NULL;
   }

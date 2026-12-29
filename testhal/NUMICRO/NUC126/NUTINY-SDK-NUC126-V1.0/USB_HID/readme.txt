@@ -19,8 +19,8 @@ supplied client application should communicate with the board.
 
 ** Build Procedure **
 
-The demo has been tested using gcc version 10.3.1 (GNU Arm Embedded Toolchain 10.3-2021.07).
-Just modify the TRGT line in the makefile in order to use different GCC ports.
+Run make with an arm-none-eabi GCC toolchain in the PATH, or set TRGT to use
+another toolchain prefix.
 
 The client code was tested on Linux (TODO specify version). It uses the kernel's native hidraw API.
 
@@ -28,4 +28,3 @@ The client code was tested on Linux (TODO specify version). It uses the kernel's
 
 This test was adapted from Jonathan Struebel's USB_HID test for the KINETIS FRDM-KL25Z. All files 
 are copyright their original authors, as indicated in the headers.
-

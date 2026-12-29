@@ -181,10 +181,10 @@
 .globl  _port_thread_start
 _port_thread_start:
 #if CH_DBG_SYSTEM_STATE_CHECK
-    jal     ra, _dbg_check_unlock
+    jal     ra, __dbg_check_unlock
 #endif
 #if CH_DBG_STATISTICS
-    jal     ra, _stats_stop_measure_crit_thd
+    jal     ra, __stats_stop_measure_crit_thd
 #endif
     ENABLE_MIE
     mv      a0, s1
@@ -328,18 +328,18 @@ handle_trap:
 .globl _port_switch_from_isr
 _port_switch_from_isr:
 #if CH_DBG_STATISTICS
-    jal     ra, _stats_start_measure_crit_thd
+    jal     ra, __stats_start_measure_crit_thd
 #endif
 #if CH_DBG_SYSTEM_STATE_CHECK
-    jal     ra, _dbg_check_lock
+    jal     ra, __dbg_check_lock
 #endif
     # Calls _port_switch at the end of the function
     jal     ra, chSchDoPreemption
 #if CH_DBG_SYSTEM_STATE_CHECK
-    jal     ra, _dbg_check_unlock
+    jal     ra, __dbg_check_unlock
 #endif
 #if CH_DBG_STATISTICS
-    jal     ra, _stats_stop_measure_crit_thd
+    jal     ra, __stats_stop_measure_crit_thd
 #endif
 
 .globl _port_exit_from_isr

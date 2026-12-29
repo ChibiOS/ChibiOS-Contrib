@@ -101,6 +101,13 @@ typedef struct __attribute__((packed, aligned(1024)))
 /* Driver macros.                                                            */
 /*===========================================================================*/
 
+/* Selects the peripheral mapped to a channel, 4 bits per channel.*/
+#define dmaChannelMap(dmach, map) {\
+  uint32_t chmap = UDMA_CHMAP0 + (((dmach) / 8) * 4);\
+  HWREG(chmap) = (HWREG(chmap) & ~(0xFU << (((dmach) % 8) * 4))) |\
+                 ((uint32_t)(map) << (((dmach) % 8) * 4));\
+}
+
 #define dmaChannelEnable(dmach) {\
   HWREG(UDMA_ENASET) = (1 << dmach);\
 }

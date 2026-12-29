@@ -122,6 +122,7 @@ static inline void usart_enable_rx_errors_irq(SIODriver *siop)
                      __sio_reloc_field(siop->enabled, SIO_EV_RXBREAK, SIO_EV_RXBREAK_POS, SERCOM_USART_INT_INTENSET_RXBRK_Pos) |
                      __sio_reloc_field(siop->enabled, SIO_EV_PARITY_ERR, SIO_EV_PARITY_ERR_POS, SERCOM_USART_INT_INTENSET_ERROR_Pos) |
                      __sio_reloc_field(siop->enabled, SIO_EV_FRAMING_ERR, SIO_EV_FRAMING_ERR_POS, SERCOM_USART_INT_INTENSET_ERROR_Pos);
+  siop->usart->SERCOM_INTENSET = intenset;
 }
 
 static inline void usart_enable_rx_irq(SIODriver *siop)
@@ -458,12 +459,15 @@ sioevents_t sio_lld_get_and_clear_errors(SIODriver *siop)
   uint8_t irq_status = 0;
   status = (uint8_t)(siop->usart->SERCOM_STATUS);
   irq_status = (uint8_t)(siop->usart->SERCOM_INTFLAG);
-  siop->usart->SERCOM_STATUS |= SERCOM_USART_INT_STATUS_BUFOVF_Msk | SERCOM_USART_INT_STATUS_FERR_Msk | SERCOM_USART_INT_STATUS_PERR_Msk;
-  siop->usart->SERCOM_INTFLAG |= SERCOM_USART_INT_INTFLAG_RXBRK_Msk;
+  siop->usart->SERCOM_STATUS = SERCOM_USART_INT_STATUS_BUFOVF_Msk | SERCOM_USART_INT_STATUS_FERR_Msk | SERCOM_USART_INT_STATUS_PERR_Msk;
+  siop->usart->SERCOM_INTFLAG = SERCOM_USART_INT_INTFLAG_RXBRK_Msk | SERCOM_USART_INT_INTFLAG_ERROR_Msk;
   errors = __sio_reloc_field(irq_status, SERCOM_USART_INT_INTFLAG_RXBRK_Msk, SERCOM_USART_INT_INTFLAG_RXBRK_Pos, SIO_EV_RXBREAK_POS) |
            __sio_reloc_field(status, SERCOM_USART_INT_STATUS_BUFOVF_Msk, SERCOM_USART_INT_STATUS_BUFOVF_Pos, SIO_EV_OVERRUN_ERR_POS) |
            __sio_reloc_field(status, SERCOM_USART_INT_STATUS_FERR_Msk, SERCOM_USART_INT_STATUS_FERR_Pos, SIO_EV_FRAMING_ERR_POS) |
            __sio_reloc_field(status, SERCOM_USART_INT_STATUS_PERR_Msk, SERCOM_USART_INT_STATUS_PERR_Pos, SIO_EV_PARITY_ERR_POS);
+
+  /* The error sources are disabled by the ISR.*/
+  usart_enable_rx_errors_irq(siop);
 
   return errors;
 }
@@ -494,6 +498,9 @@ sioevents_t sio_lld_get_and_clear_events(SIODriver *siop)
             __sio_reloc_field(status, SERCOM_USART_INT_STATUS_FERR_Msk, SERCOM_USART_INT_STATUS_FERR_Pos, SIO_EV_FRAMING_ERR_POS) |
             __sio_reloc_field(status, SERCOM_USART_INT_STATUS_PERR_Msk, SERCOM_USART_INT_STATUS_PERR_Pos, SIO_EV_PARITY_ERR_POS);
 
+  /* The error sources are disabled by the ISR.*/
+  usart_enable_rx_errors_irq(siop);
+
   return events;
 }
 
@@ -520,6 +527,8 @@ sioevents_t sio_lld_get_events(SIODriver *siop)
             __sio_reloc_field(status, SERCOM_USART_INT_STATUS_BUFOVF_Msk, SERCOM_USART_INT_STATUS_BUFOVF_Pos, SIO_EV_OVERRUN_ERR_POS) |
             __sio_reloc_field(status, SERCOM_USART_INT_STATUS_FERR_Msk, SERCOM_USART_INT_STATUS_FERR_Pos, SIO_EV_FRAMING_ERR_POS) |
             __sio_reloc_field(status, SERCOM_USART_INT_STATUS_PERR_Msk, SERCOM_USART_INT_STATUS_PERR_Pos, SIO_EV_PARITY_ERR_POS);
+
+  return events;
 }
 
 /**
@@ -550,7 +559,7 @@ size_t sio_lld_read(SIODriver *siop, uint8_t *buffer, size_t n)
     }
 
     /* Buffer filled condition.*/
-    if (rd > n)
+    if (rd >= n)
     {
       break;
     }
@@ -687,12 +696,11 @@ msg_t sio_lld_control(SIODriver *siop, unsigned int operation, void *arg)
 void sio_lld_serve_interrupt(SIODriver *siop)
 {
   osalDbgAssert(siop->state == SIO_READY, "invalid state");
-  uint8_t intflag = siop->usart->SERCOM_INTFLAG;
-  uint8_t intenset = siop->usart->SERCOM_INTENSET;
+  /* Only the enabled sources, flags are cleared where they are consumed.*/
+  uint8_t intflag = siop->usart->SERCOM_INTFLAG & siop->usart->SERCOM_INTENSET;
   uint8_t intenclr = 0;
   uint8_t evtmask = intflag & (SERCOM_USART_INT_INTFLAG_ERROR_Msk |
                                SERCOM_USART_INT_INTFLAG_RXBRK_Msk);
-  siop->usart->SERCOM_INTFLAG = SERCOM_USART_INT_INTFLAG_Msk;
   if (evtmask != 0)
   {
     __sio_wakeup_errors(siop);

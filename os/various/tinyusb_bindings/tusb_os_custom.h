@@ -92,7 +92,7 @@ typedef osal_semaphore_t osal_mutex_t;
 
 static inline osal_mutex_t osal_mutex_create(osal_mutex_def_t* mdef)
 {
-  chSemObjectInit(&mdef->sem, mdef->size);
+  chSemObjectInit(&mdef->sem, 1);
   return mdef;
 }
 
@@ -183,7 +183,7 @@ static inline bool osal_queue_empty(osal_queue_t qhdl)
 {
   uint16_t cnt;
   chSysLock();
-  cnt = chMBGetFreeCountI(&qhdl->fifo.mbx);
+  cnt = chMBGetUsedCountI(&qhdl->fifo.mbx);
   chSysUnlock();
   return cnt == 0;
 }

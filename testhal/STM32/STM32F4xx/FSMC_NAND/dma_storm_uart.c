@@ -59,6 +59,7 @@ static const UARTConfig uart_cfg = {
   rxend,
   rxchar,
   rxerr,
+  NULL,
   UART_STORM_BAUDRATE,
   0,
   0,

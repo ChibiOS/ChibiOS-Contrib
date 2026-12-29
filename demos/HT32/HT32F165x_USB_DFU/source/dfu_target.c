@@ -17,6 +17,9 @@ void target_flash_unlock(void) {
 
 bool target_flash_write(uint8_t* dst, uint8_t* src, size_t len) {
   // TODO: Write flash
+  (void)dst;
+  (void)src;
+  (void)len;
   return true;
 }
 

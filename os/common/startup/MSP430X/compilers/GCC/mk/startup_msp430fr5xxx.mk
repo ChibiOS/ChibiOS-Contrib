@@ -4,11 +4,12 @@ STARTUPSRC =
 
 STARTUPASM =
 
-STARTUPINC = $(CHIBIOS_CONTRIB)/os/common/startup/MSP430X/compilers/GCC \
+STARTUPINC = $(CHIBIOS)/os/common/portability/GCC \
+$(CHIBIOS_CONTRIB)/os/common/startup/MSP430X/compilers/GCC \
 $(CHIBIOS_CONTRIB)/os/common/ext/MSP430/inc
 
 STARTUPLD  = $(CHIBIOS_CONTRIB)/os/common/startup/MSP430X/compilers/GCC/ld
 
 ALLINC += $(STARTUPINC)
-ALLSRC += $(STARTUPSRC)
-ALLASMSRC += $(STARTUPASM)
+ALLCSRC += $(STARTUPSRC)
+ALLXASMSRC += $(STARTUPASM)

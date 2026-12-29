@@ -93,6 +93,8 @@ static inline systime_t st_lld_get_counter(void)
  */
 static inline void st_lld_start_alarm(systime_t abstime)
 {
+  (void)abstime;
+
 //    SYST_RVR = (uint32_t)abstime;
 //    SYST_CSR = 0b111;
 //    SYST_CVR = 0; // Trigger reload
@@ -117,6 +119,8 @@ static inline void st_lld_stop_alarm(void)
  */
 static inline void st_lld_set_alarm(systime_t abstime)
 {
+  (void)abstime;
+
 //    SYST_RVR = (uint32_t)abstime;
 }
 

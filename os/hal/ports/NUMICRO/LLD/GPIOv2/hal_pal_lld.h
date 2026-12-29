@@ -47,27 +47,6 @@
 #define GPIO_MODE_OPEN_DRAIN                               0x02ul          /*!< Open-Drain Mode */
 #define GPIO_MODE_QUASI                                    0x03ul          /*!< Quasi-bidirectional Mode */
 
-/**
- * @brief   NUC126 specific alternate input mode.
- */
-#define PAL_MODE_NUC126_ALTERNATE_INPUT                   GPIO_MODE_INPUT
-
-/**
- * @brief   NUC126 specific alternate push-pull output mode.
- */
-#define PAL_MODE_NUC126_ALTERNATE_OUTPUT                  GPIO_MODE_OUTPUT
-/** @} */
-
-/**
- * @brief   NUC126 specific alternate output mode.
- */
-#define PAL_MODE_NUC126_ALTERNATE_OPEN_DRAIN              GPIO_MODE_OPEN_DRAIN
-/** @} */
-
-/**
- * @brief   NUC126 specific alternate output mode.
- */
-#define PAL_MODE_NUC126_ALTERNATE_QUASI                   GPIO_MODE_QUASI
 /** @} */
 
 /**
@@ -907,8 +886,7 @@
  * @brief   Whole port mask.
  * @details This macro specifies all the valid bits into a port.
  */
-/* #define PAL_WHOLE_PORT              ((ioportmask_t)0xFFFFU) */
-#define PAL_WHOLE_PORT ((ioportmask_t)(2^PAL_IOPORTS_WIDTH) - 1)
+#define PAL_WHOLE_PORT              ((ioportmask_t)0xFFFFU)
 /** @} */
 
 /**
@@ -1161,7 +1139,16 @@ typedef GPIO_T * ioportid_t;
  *
  * @notapi
  */
+#if defined(NUC126_MCUCONF) && NUC126_PAL_USE_PIN_DATA
+/* Each 64-byte port has a matching bank of 16 word-sized pin aliases.
+   Alias writes are atomic and independent of the port's DATMSK. */
+#define pal_lld_pindata(port, pad)                                          \
+  (*(volatile uint32_t *)(GPIO_PIN_DATA_BASE + ((uintptr_t)(port) - PA_BASE) + \
+                          4U * (pad)))
+#define pal_lld_readpad(port, pad) pal_lld_pindata(port, pad)
+#else
 #define pal_lld_readpad(port, pad) (((port)->PIN & PAL_PORT_BIT(pad)) >> (pad))
+#endif
 
 /**
  * @brief   Writes a logical state on an output pad.
@@ -1178,14 +1165,11 @@ typedef GPIO_T * ioportid_t;
  *
  * @notapi
  */
-/*
+#if defined(NUC126_MCUCONF) && NUC126_PAL_USE_PIN_DATA
 #define pal_lld_writepad(port, pad, bit)                                    \
-  do {                                                                      \
-    (void)port;                                                             \
-    (void)pad;                                                              \
-    (void)bit;                                                              \
-  } while (false)
-*/
+  (pal_lld_pindata(port, pad) = (bit))
+#endif
+
 /**
  * @brief   Sets a pad logical state to @p PAL_HIGH.
  * @note    The @ref PAL provides a default software implementation of this
@@ -1197,8 +1181,12 @@ typedef GPIO_T * ioportid_t;
  *
  * @notapi
  */
+#if defined(NUC126_MCUCONF) && NUC126_PAL_USE_PIN_DATA
+#define pal_lld_setpad(port, pad) pal_lld_writepad(port, pad, 1)
+#else
 #define pal_lld_setpad(port, pad)                                           \
   ((port)->DOUT |= PAL_PORT_BIT(pad))
+#endif
 
 /**
  * @brief   Clears a pad logical state to @p PAL_LOW.
@@ -1211,8 +1199,12 @@ typedef GPIO_T * ioportid_t;
  *
  * @notapi
  */
+#if defined(NUC126_MCUCONF) && NUC126_PAL_USE_PIN_DATA
+#define pal_lld_clearpad(port, pad) pal_lld_writepad(port, pad, 0)
+#else
 #define pal_lld_clearpad(port, pad)                                         \
   ((port)->DOUT &= ~(0xFFFF0000U | PAL_PORT_BIT(pad)))
+#endif
 
 /**
  * @brief   Toggles a pad logical state.

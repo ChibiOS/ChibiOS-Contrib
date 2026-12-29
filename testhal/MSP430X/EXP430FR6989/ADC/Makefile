@@ -122,7 +122,6 @@ LDSCRIPT = $(STARTUPLD)/msp430fr6989.ld
 # C sources 
 CSRC = $(ALLCSRC) \
        $(TESTSRC) \
-       msp_vectors.c \
        main.c
 
 # C++ sources 
@@ -131,7 +130,7 @@ CPPSRC = $(ALLCPPSRC)
 # List ASM source files here
 ASMSRC = $(ALLASMSRC)
 
-INCDIR = $(ALLINC) $(TESTINC)
+INCDIR = $(CONFDIR) $(ALLINC) $(TESTINC)
 
 #
 # Project, sources and paths

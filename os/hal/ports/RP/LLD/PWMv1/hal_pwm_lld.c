@@ -295,7 +295,7 @@ void pwm_lld_start(PWMDriver *pwmp) {
 
   halfreq_t fraction = (sys_clk << 4) / pwmp->config->frequency;
   p->CH[pwmp->timer_id].DIV = (integer << 4 | (fraction & 0xF));
-  p->CH[pwmp->timer_id].TOP = pwmp->period;
+  p->CH[pwmp->timer_id].TOP = pwmp->period - 1U;
 
   uint32_t csr = PWM_CSR_EN | PWM_CSR_DIVMODE_FREE;
   csr &= ~PWM_CSR_PH_CORRECT;

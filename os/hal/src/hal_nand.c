@@ -413,10 +413,10 @@ void nandReadPageWhole(NANDDriver *nandp, uint32_t die, uint32_t logun,
   osalDbgCheck((nandp != NULL) && (data != NULL));
   osalDbgCheck((datalen <= (cfg->page_data_size + cfg->page_spare_size)));
   osalDbgAssert(nandp->state == NAND_READY, "invalid state");
-  osalDbgCheck(die <= cfg->dies);
-  osalDbgCheck(logun <= cfg->loguns);
-  osalDbgCheck(plane <= cfg->planes);
-  osalDbgCheck(block <= cfg->blocks);
+  osalDbgCheck(die < cfg->dies);
+  osalDbgCheck(logun < cfg->loguns);
+  osalDbgCheck(plane < cfg->planes);
+  osalDbgCheck(block < cfg->blocks);
 
   /* generates chipselect for a particular die if need be */
   hook_for_chipselect_nand_flash(die);
@@ -452,10 +452,10 @@ uint8_t nandWritePageWhole(NANDDriver *nandp, uint32_t die, uint32_t logun,
   osalDbgCheck((nandp != NULL) && (data != NULL));
   osalDbgCheck((datalen <= (cfg->page_data_size + cfg->page_spare_size)));
   osalDbgAssert(nandp->state == NAND_READY, "invalid state");
-  osalDbgCheck(die <= cfg->dies);
-  osalDbgCheck(logun <= cfg->loguns);
-  osalDbgCheck(plane <= cfg->planes);
-  osalDbgCheck(block <= cfg->blocks);
+  osalDbgCheck(die < cfg->dies);
+  osalDbgCheck(logun < cfg->loguns);
+  osalDbgCheck(plane < cfg->planes);
+  osalDbgCheck(block < cfg->blocks);
 
   /* generates chipselect for a particular die if need be */
   hook_for_chipselect_nand_flash(die);
@@ -490,10 +490,10 @@ void nandReadPageData(NANDDriver *nandp, uint32_t die, uint32_t logun,
   osalDbgCheck((nandp != NULL) && (data != NULL));
   osalDbgCheck((datalen <= cfg->page_data_size));
   osalDbgAssert(nandp->state == NAND_READY, "invalid state");
-  osalDbgCheck(die <= cfg->dies);
-  osalDbgCheck(logun <= cfg->loguns);
-  osalDbgCheck(plane <= cfg->planes);
-  osalDbgCheck(block <= cfg->blocks);
+  osalDbgCheck(die < cfg->dies);
+  osalDbgCheck(logun < cfg->loguns);
+  osalDbgCheck(plane < cfg->planes);
+  osalDbgCheck(block < cfg->blocks);
 
   /* generates chipselect for a particular die if need be */
   hook_for_chipselect_nand_flash(die);
@@ -530,10 +530,10 @@ uint8_t nandWritePageData(NANDDriver *nandp, uint32_t die, uint32_t logun,
   osalDbgCheck((nandp != NULL) && (data != NULL));
   osalDbgCheck((datalen <= cfg->page_data_size));
   osalDbgAssert(nandp->state == NAND_READY, "invalid state");
-  osalDbgCheck(die <= cfg->dies);
-  osalDbgCheck(logun <= cfg->loguns);
-  osalDbgCheck(plane <= cfg->planes);
-  osalDbgCheck(block <= cfg->blocks);
+  osalDbgCheck(die < cfg->dies);
+  osalDbgCheck(logun < cfg->loguns);
+  osalDbgCheck(plane < cfg->planes);
+  osalDbgCheck(block < cfg->blocks);
 
   /* generates chipselect for a particular die if need be */
   hook_for_chipselect_nand_flash(die);
@@ -567,10 +567,10 @@ void nandReadPageSpare(NANDDriver *nandp, uint32_t die, uint32_t logun,
   osalDbgCheck((NULL != spare) && (nandp != NULL));
   osalDbgCheck(sparelen <= cfg->page_spare_size);
   osalDbgAssert(nandp->state == NAND_READY, "invalid state");
-  osalDbgCheck(die <= cfg->dies);
-  osalDbgCheck(logun <= cfg->loguns);
-  osalDbgCheck(plane <= cfg->planes);
-  osalDbgCheck(block <= cfg->blocks);
+  osalDbgCheck(die < cfg->dies);
+  osalDbgCheck(logun < cfg->loguns);
+  osalDbgCheck(plane < cfg->planes);
+  osalDbgCheck(block < cfg->blocks);
 
   /* generates chipselect for a particular die if need be */
   hook_for_chipselect_nand_flash(die);
@@ -605,10 +605,10 @@ uint8_t nandWritePageSpare(NANDDriver *nandp, uint32_t die, uint32_t logun,
   osalDbgCheck((NULL != spare) && (nandp != NULL));
   osalDbgCheck(sparelen <= cfg->page_spare_size);
   osalDbgAssert(nandp->state == NAND_READY, "invalid state");
-  osalDbgCheck(die <= cfg->dies);
-  osalDbgCheck(logun <= cfg->loguns);
-  osalDbgCheck(plane <= cfg->planes);
-  osalDbgCheck(block <= cfg->blocks);
+  osalDbgCheck(die < cfg->dies);
+  osalDbgCheck(logun < cfg->loguns);
+  osalDbgCheck(plane < cfg->planes);
+  osalDbgCheck(block < cfg->blocks);
 
   /* generates chipselect for a particular die if need be */
   hook_for_chipselect_nand_flash(die);
@@ -692,10 +692,10 @@ uint8_t nandErase(NANDDriver *nandp, uint32_t die, uint32_t logun,
 
   osalDbgCheck(nandp != NULL);
   osalDbgAssert(nandp->state == NAND_READY, "invalid state");
-  osalDbgCheck(die <= cfg->dies);
-  osalDbgCheck(logun <= cfg->loguns);
-  osalDbgCheck(plane <= cfg->planes);
-  osalDbgCheck(block <= cfg->blocks);
+  osalDbgCheck(die < cfg->dies);
+  osalDbgCheck(logun < cfg->loguns);
+  osalDbgCheck(plane < cfg->planes);
+  osalDbgCheck(block < cfg->blocks);
 
   /* generates chipselect for a particular die if need be */
   hook_for_chipselect_nand_flash(die);

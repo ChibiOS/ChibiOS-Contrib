@@ -108,6 +108,10 @@
 #error "NUC126 USB subsystem enabled, but no driver configured"
 #endif
 
+#if NUC126_USB_USE_USB1 && !OSAL_IRQ_IS_VALID_PRIORITY(NUC126_USB_IRQ_PRIORITY)
+#error "Invalid IRQ priority assigned to USB1"
+#endif
+
 /*===========================================================================*/
 /* Driver data structures and types.                                         */
 /*===========================================================================*/
@@ -391,15 +395,16 @@ struct USBDriver {
 
 /**
  * @brief   Start of host wake-up procedure.
+ * @note    The PHY is off since SUSPEND. The RESUME bus event ends suspend.
  *
  * @notapi
  */
 #define usb_lld_wakeup_host(usbp)                                           \
   do {                                                                      \
+    USBD->ATTR |= USBD_ATTR_PHYEN_Msk;                                      \
     USBD->ATTR |= USBD_ATTR_RWAKEUP_Msk;                                    \
     osalThreadSleepMilliseconds(10);                                        \
     USBD->ATTR &= ~USBD_ATTR_RWAKEUP_Msk;                                   \
-    _usb_wakeup(&USBD1);                                                    \
   } while (0)
 
 /*===========================================================================*/
