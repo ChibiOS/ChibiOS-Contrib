@@ -32,7 +32,7 @@ jobs:
         - name: NRF5, RP
           paths: testhal/NRF51 demos/NRF51 testhal/NRF52 demos/NRF52 testhal/RP
         - name: KINETIS, LPC, SAM, TIVA
-          paths: testhal/KINETIS demos/KINETIS testhal/LPC demos/LPC testhal/SAMD21A testhal/TIVA demos/TIVA
+          paths: testhal/KINETIS demos/KINETIS testhal/LPC demos/LPC testhal/SAM testhal/TIVA demos/TIVA
         - name: AT32, ES32, HT32, NUMICRO, SK32, SN32, WB32
           paths: >-
             testhal/AT32 demos/AT32 testhal/ES32 demos/ES32/ES32F0283 demos/ES32/FS026 testhal/HT32 demos/HT32

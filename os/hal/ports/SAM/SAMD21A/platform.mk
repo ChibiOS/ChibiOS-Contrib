@@ -31,6 +31,7 @@ include $(CHIBIOS_CONTRIB)/os/hal/ports/SAM/LLD/ADCv1/driver.mk
 include $(CHIBIOS_CONTRIB)/os/hal/ports/SAM/LLD/PORTv1/driver.mk
 include $(CHIBIOS_CONTRIB)/os/hal/ports/SAM/LLD/SYSTICKv1/driver.mk
 include $(CHIBIOS_CONTRIB)/os/hal/ports/SAM/LLD/SERCOMv1/driver.mk
+include $(CHIBIOS_CONTRIB)/os/hal/ports/SAM/LLD/SPIv1/driver.mk
 
 # Shared variables
 ALLCSRC += $(PLATFORMSRC)
