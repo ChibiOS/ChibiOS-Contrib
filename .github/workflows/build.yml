@@ -42,12 +42,15 @@ jobs:
         - name: RISC-V
           riscv: true
           paths: demos/GD32VF103 demos/ES32/ES32VF2264
+        - name: SPC5
+          ppc: true
+          paths: demos/SPC5
     steps:
     - uses: actions/checkout@v6
       with:
         path: ChibiOS-Contrib
     - uses: carlosperate/arm-none-eabi-gcc-action@v1
-      if: ${{ !matrix.riscv }}
+      if: ${{ !matrix.riscv && !matrix.ppc }}
       with:
         release: '15.3.Rel2'
     - name: install the RISC-V toolchain
@@ -57,6 +60,12 @@ jobs:
         curl -sSfL https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v$RISCV_VER/$name-linux-x64.tar.gz | tar xz -C $RUNNER_TEMP
         echo "$RUNNER_TEMP/$name/bin" >> $GITHUB_PATH
         echo "TRGT=riscv-none-elf-" >> $GITHUB_ENV
+    - name: install the PowerPC toolchain
+      if: ${{ matrix.ppc }}
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-powerpc-linux-gnu
+        echo "TRGT=powerpc-linux-gnu-" >> $GITHUB_ENV
     - name: download ChibiOS
       run: |
         mkdir -p $CH_PATH
