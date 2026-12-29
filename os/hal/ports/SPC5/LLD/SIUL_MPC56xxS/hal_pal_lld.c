@@ -15,8 +15,8 @@
 */
 
 /**
- * @file    MPC5645S/hal_pal_lld.c
- * @brief   MPC5645S SIUL low level driver code.
+ * @file    SIUL_MPC56xxS/hal_pal_lld.c
+ * @brief   MPC56xxS SIUL low level driver code.
  *
  * @addtogroup PAL
  * @{
@@ -59,9 +59,9 @@
 /*===========================================================================*/
 
 /**
- * @brief   MPC5645S I/O ports configuration.
+ * @brief   MPC56xxS I/O ports configuration.
  *
- * @param[in] config    the MPC5645S ports configuration
+ * @param[in] config    the MPC56xxS ports configuration
  *
  * @notapi
  */

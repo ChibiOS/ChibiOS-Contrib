@@ -15,8 +15,10 @@
 */
 
 /**
- * @file    MPC5645S/hal_pal_lld.h
- * @brief   MPC5645S SIUL low level driver header.
+ * @file    SIUL_MPC56xxS/hal_pal_lld.h
+ * @brief   MPC56xxS SIUL low level driver header.
+ * @details The MPC5606S and MPC5645S share the same pads numbering, the ports
+ *          following the port K only exist on the MPC5645S.
  *
  * @addtogroup PAL
  * @{
@@ -266,6 +268,7 @@ typedef struct {
  */
 #define PORT_K                          PAL_SPC5_PORT(121U, 12U)
 
+#if (SPC5_SIUL_NUM_GPIOS > 133) || defined(__DOXYGEN__)
 /**
  * @brief   I/O port L identifier.
  */
@@ -285,6 +288,7 @@ typedef struct {
  * @brief   I/O port P identifier.
  */
 #define PORT_P                          PAL_SPC5_PORT(177U, 8U)
+#endif /* SPC5_SIUL_NUM_GPIOS > 133 */
 
 /*===========================================================================*/
 /* Line handling macros.                                                     */
