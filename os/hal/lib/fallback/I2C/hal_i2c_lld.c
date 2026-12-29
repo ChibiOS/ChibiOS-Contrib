@@ -95,10 +95,16 @@ static inline void i2c_delay(I2CDriver *i2cp) {
 }
 
 static inline msg_t i2c_check_arbitration(I2CDriver *i2cp) {
+#if (SW_I2C_USE_OPENDRAIN == FALSE)
+  palSetLineMode(i2cp->config->sda, PAL_MODE_INPUT_PULLUP);
+#endif
   if (palReadLine(i2cp->config->sda) == PAL_LOW) {
     i2cp->errors |= I2C_ARBITRATION_LOST;
     return MSG_RESET;
   }
+#if (SW_I2C_USE_OPENDRAIN == FALSE)
+  palSetLineMode(i2cp->config->sda, PAL_MODE_OUTPUT_PUSHPULL);
+#endif
   return MSG_OK;
 }
 
@@ -114,6 +120,9 @@ static inline msg_t i2c_check_timeout(I2CDriver *i2cp) {
 }
 
 static msg_t i2c_wait_clock(I2CDriver *i2cp) {
+#if (SW_I2C_USE_OPENDRAIN == FALSE)
+  palSetLineMode(i2cp->config->scl, PAL_MODE_INPUT_PULLUP);
+#endif
   i2c_delay(i2cp);
 
   while (palReadLine(i2cp->config->scl) == PAL_LOW) {
@@ -123,6 +132,9 @@ static msg_t i2c_wait_clock(I2CDriver *i2cp) {
     }
     i2c_delay(i2cp);
   }
+#if (SW_I2C_USE_OPENDRAIN == FALSE)
+  palSetLineMode(i2cp->config->scl, PAL_MODE_OUTPUT_PUSHPULL);
+#endif
   return MSG_OK;
 }
 
