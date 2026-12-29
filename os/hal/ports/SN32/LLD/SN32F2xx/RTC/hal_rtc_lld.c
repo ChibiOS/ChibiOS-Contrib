@@ -168,6 +168,10 @@ void rtc_lld_init(void) {
   /* IRQ vector permanently assigned to this driver.*/
   nvicEnableVector(SN32_RTC_NUMBER, SN32_RTC_IRQ_PRIORITY);
 
+  /* The time is counted in the second interrupt, always enabled.*/
+  RTCD1.rtc->IC = mskRTC_SECIC;
+  RTCD1.rtc->IE = mskRTC_SECIE;
+
   RTCD1.rtc->CTRL |= mskRTC_RTCEN_ENABLE;
 }
 
@@ -232,20 +236,7 @@ void rtc_lld_set_callback(RTCDriver *rtcp, rtccb_t callback) {
   /* Entering a reentrant critical zone.*/
   sts = osalSysGetStatusAndLockX();
 
-  if (callback != NULL) {
-
-    /* IRQ sources enabled only after setting up the callback.*/
-    rtcp->callback = callback;
-
-    rtcp->rtc->IC = mskRTC_SECIC;
-    rtcp->rtc->IE = mskRTC_SECIE;
-  }
-  else {
-    rtcp->rtc->IE = 0;
-
-    /* Callback set to NULL only after disabling the IRQ sources.*/
-    rtcp->callback = NULL;
-  }
+  rtcp->callback = callback;
 
   /* Leaving a reentrant critical zone.*/
   osalSysRestoreStatusX(sts);
