@@ -349,7 +349,7 @@ typedef uint32_t iopadid_t;
  */
 #define pal_lld_writepad(port, pad, bit)                                    \
   do {                                                                      \
-    (LPC_GPIO->BP[(PAL_IOPORTS_WIDTH * LPC_IOPORT_NUM(port)) + pad]) = bit;  \                                                              \
+    (LPC_GPIO->BP[(PAL_IOPORTS_WIDTH * LPC_IOPORT_NUM(port)) + pad]) = bit;   \
   } while (false)
 
 
