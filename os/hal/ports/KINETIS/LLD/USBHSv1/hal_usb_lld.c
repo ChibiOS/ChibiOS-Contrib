@@ -203,7 +203,6 @@ void usb_packet_receive(USBDriver *usbp, usbep_t ep, size_t n)
    * this should work correctly */
   bd->desc = BDT_DESC(epc->out_maxsize, osp->data_bank);
   osp->data_bank ^= DATA1;
-  usb_lld_start_out(usbp, ep);
 }
 
 /*===========================================================================*/
